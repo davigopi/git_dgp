@@ -5,7 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "git_dgp"
 version = "0.1.0"
-dependencies = []
+dependencies = [
+    "PySide6>=6.0.0"
+]
+
+[project.scripts]
+git_dgp = "git_dgp:main"
 
 [tool.setuptools]
-py-modules = ["git_dgp"]
+py-modules = ["git_dgp", "__main__"]

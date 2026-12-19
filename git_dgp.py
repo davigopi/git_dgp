@@ -648,8 +648,12 @@ Thumbs.db
             self.run_git_cmd(cmd)
 
 
-if __name__ == "__main__":
+def main():
     app = QApplication(sys.argv)
     window = GitDgpWindow()
     window.show()
     sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()
