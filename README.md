@@ -1,4 +1,4 @@
-TUTORIAL: CRIAR E CENTRALIZAR A BIBLIOTECA E COMANDO CLI GIT_DGP
+TUTORIAL: CRIAR E CENTRALIZAR A BIBLIOTECA E INTERFACE GRÁFICA GIT_DGP (PYSIDE6)
 ===============================================================================
 ## 📋 Sumário
 1. [ESTRUTURA DA PASTA DO PROJETO LOCAL](#1-ESTRUTURA-DA-PASTA-DO-PROJETO-LOCAL)
@@ -11,10 +11,11 @@ TUTORIAL: CRIAR E CENTRALIZAR A BIBLIOTECA E COMANDO CLI GIT_DGP
 ---------------------------------------------------------
 ## 1. ESTRUTURA DA PASTA DO PROJETO LOCAL
 ---------------------------------------------------------
-Crie uma pasta com o nome git_dgp e coloque os dois arquivos dentro dela:
+Crie uma pasta com o nome git_dgp e coloque os arquivos dentro dela:
 ```
 git_dgp/
     ├── git_dgp.py
+    ├── git_dgp_old.py
     ├── pyproject.toml
     ├── README.md
     ├── LICENSE
@@ -43,11 +44,11 @@ pip install git+https://github.com/davigopi/git_dgp.git
 
 ### B) ATUALIZAR A FERRAMENTA NO FUTURO
 
-Alterado a version em pyproject.toml:
+Atualizar dependências e versão em pyproject.toml:
 ```bash
 pip install --upgrade git+https://github.com/davigopi/git_dgp.git
 ```
-Força a atualização:
+Força a reinstalação:
 ```bash
 pip install --force-reinstall git+https://github.com/davigopi/git_dgp.git
 ```
@@ -55,115 +56,58 @@ pip install --force-reinstall git+https://github.com/davigopi/git_dgp.git
 pip install --upgrade --no-cache-dir git+https://github.com/davigopi/git_dgp.git
 ```
 
-### C) INSTALAR REQUIREMENTS
+### C) INSTALAR REQUIREMENTS (PySide6)
 
 ```bash
-pip install -r venv\Lib\site-packages\git_dgp\requirements.txt
+pip install PySide6
 ```
 ---------------------------------------------------------
 
 ## 4. COMO USAR NOS SEUS PROJETOS
 ---------------------------------------------------------
-- Via importação dentro de scripts Python futuros:
-```python
-from git_dgp import Git_Dgp
-```
-```python
-import git_dgp
-```
-- Via terminal (em qualquer pasta de projeto React Native, Python, etc.):
-  Basta abrir o terminal na pasta desejada e digitar:
+- Via Interface Gráfica (PySide6):
+  Basta abrir o terminal na pasta desejada e iniciar o assistente gráfico:
 ```bash
-python -m git_dgp
+python git_dgp.py
 ```
+A interface gráfica permite:
+- Selecionar a pasta de trabalho interativamente.
+- Clonar repositórios existentes.
+- Fazer Envio Seguro (Pull + Add + Commit Automático com Data/Hora + Push).
+- Fazer Envio Forçado (`--force`).
+- Atualizar do GitHub (Stash, Commit local ou Hard Reset).
+- Criar novos repositórios locais e remotos no GitHub (com `.gitignore` automático).
+- Utilitários Git completos (Status, Logs, Reflog, Branches, Remotes, Reset, Remoção de arquivos cacheados e Limpeza de histórico).
+- Configurações globais de usuário e e-mail do Git.
+- Console integrado com logs de execução em tempo real.
+
 ---------------------------------------------------------
 ## 5. EXEMPLOS DE CÓDIGO DE COMO UTILIZAR
 ---------------------------------------------------------
 
-### A) Exemplo Básico (Inicialização e Verificação Simples)
-``` python
-# Verificacao simples de instalacao do Git e execucao de comando isolado
-from git_auto_helper import check_git_installed, run_command, create_gitignore_if_missing
-
-# Valida se o Git esta instalado e acessivel no PATH
-check_git_installed()
-
-# Garante que o arquivo .gitignore existe para o projeto (Python / Node)
-create_gitignore_if_missing()
-
-# Executa um comando simples do Git retornando a saida capturada
-versao = run_command("git --version", show_output=False, capture=True)
-print("Versao do Git em uso:", versao)
+### A) Execução da Interface Gráfica (PySide6)
+```bash
+# Executa a aplicação gráfica principal do Git DGP
+python git_dgp.py
 ```
 
-### B) Exemplo Avançado (Tratamento de Modais, Loading e Exceções)
-``` python
-# Uso avancado dos modulos internos do Git Auto Helper
-import os
-from git_auto_helper import (
-check_git_installed,
-check_gh_installed,
-check_gh_authenticated,
-configure_git_global,
-create_gitignore_if_missing,
-create_github_repo_online,
-run_command
-)
+### B) Versão Anterior (CLI / Script Python Antigo)
+```python
+# Referência ao script CLI original (mantido em git_dgp_old.py)
+# Executado anteriormente via terminal interativo em modo texto
+python git_dgp_old.py
+```
+
+### C) Exemplo de Verificação de Ambiente via Python
+```python
+# Verificação simples do Git instalado no sistema
+import subprocess
 
 try:
-# Checkpoint 1: Checagem de requisitos do ambiente
-check_git_installed()
-
-gh_disponivel = check_gh_installed()
-gh_autenticado = check_gh_authenticated() if gh_disponivel else False
-
-print(f"Status do GitHub CLI -> Instalado: {gh_disponivel} | Autenticado: {gh_autenticado}")
-
-# Checkpoint 2: Configuracao das credenciais do usuario
-usuario_github = "seu-usuario"
-if not configure_git_global(usuario_github):
-raise RuntimeError("Falha na configuracao global das credenciais do Git.")
-
-# Checkpoint 3: Preparacao do repositorio local e .gitignore
-create_gitignore_if_missing()
-
-if not os.path.exists(".git"):
-run_command("git init")
-run_command("git branch -M main")
-
-# Checkpoint 4: Criacao automatica remota via CLI ou orientacao manual
-nome_repo = "meu-novo-projeto"
-criado_via_cli = False
-
-if gh_autenticado:
-criado_via_cli = create_github_repo_online(nome_repo, usuario_github, is_private=True)
-
-# Checkpoint 5: Adicao, Commit e Push com tratamento de falhas
-run_command("git add .")
-commit_status = run_command('git commit -m "feat: configuracao inicial do projeto"')
-
-repo_url = f"https://github.com/{usuario_github}/{nome_repo}.git"
-run_command(f"git remote add origin {repo_url}")
-
-success = run_command("git push -u origin main")
-
-if not success:
-# Tratamento de divergencia de historico remoto
-print("Divergencia detectada. Tentando sincronizacao com pull --allow-unrelated-histories...")
-run_command("git pull origin main --allow-unrelated-histories --no-rebase")
-run_command("git push -u origin main")
-
-except Exception as erro:
-print(f"Ocorreu um erro durante a execucao do assistente: {erro}")
-```
-
-### C) Exemplo de Execução CLI / Teste Integrado
-``` bash
-# Execucao direta do script pelo terminal interativo
-python git_auto_helper.py
-
-# Ou verificando via interpretador Python de linha de comando
-python -c "import git_auto_helper; git_auto_helper.check_git_installed(); print('Git OK')"
+    res = subprocess.run("git --version", shell=True, capture_output=True, text=True, check=True)
+    print("Git instalado:", res.stdout.strip())
+except Exception as e:
+    print("Git não encontrado:", e)
 ```
 ---------------------------------------------------------
 # UTILITÁRIOS
@@ -179,9 +123,8 @@ pip install git+https://github.com/davigopi/git_dgp.git
 ---------------------------------------------------------
 ## 2. ATUALIZAR A FERRAMENTA NO FUTURO
 ---------------------------------------------------------
-Sempre que fizer uma melhoria no script original, suba as alterações para o
-GitHub no repositório github e execute o comando abaixo no terminal para
-atualizar no seu computador:
+Sempre que fizer uma melhoria no script, suba as alterações para o
+GitHub e execute o comando abaixo no terminal para atualizar:
 ```
 pip install --force-reinstall git+https://github.com/davigopi/git_dgp.git
 
@@ -195,7 +138,7 @@ pip install --upgrade --no-cache-dir git+https://github.com/davigopi/git_dgp.git
 ## 3. EXECUTAR COMANDO NO PROJETO
 ---------------------------------------------------------
 ```
-python -m git_dgp
+python git_dgp.py
 ```
 
 ---------------------------------------------------------
@@ -240,11 +183,10 @@ instalar git: https://git-scm.com/install/windows?utm_source=copilot.com
 ```
 git init
 ```
-➔  Verifica status do repositóri
+➔  Verifica status do repositório
 ```
 git status
 ```
-o
 
 ---------------------------------------------------------
 ## 4) CONFIGURAÇÃO INICIAL DO GIT (Executar uma vez no PC)
