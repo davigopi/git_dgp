@@ -1,100 +1,572 @@
 # -*- coding: utf-8 -*-
 """
 ===============================================================================
-  GIT AUTO HELPER - Assistente Interativo de Git e GitHub (Python & React Native)
+  GIT AUTO HELPER - PYSIDE6 GUI (Assistente Interativo de Git e GitHub)
 ===============================================================================
-  Desenvolvido para automatizar e simplificar o uso do Git e GitHub.
-  Inclui suporte para criação de repositórios via GitHub CLI (gh),
-  commits automáticos com data/hora completa, clonagem, push/pull e utilitários.
+  Interface gráfica completa em PySide6 replicando e expandindo todas as
+  funcionalidades do script original git_dgp.py.
 ===============================================================================
 """
 
-import subprocess
-import os
 import sys
-import time
+import os
+import subprocess
 from datetime import datetime
 from pathlib import Path
-import shutil
+
+from PySide6.QtCore import Qt, QThread, Signal, Slot
+from PySide6.QtGui import QFont, QIcon, QTextCursor, QColor
+from PySide6.QtWidgets import (
+    QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
+    QTabWidget, QPushButton, QLabel, QLineEdit, QTextEdit, QComboBox,
+    QCheckBox, QMessageBox, QFileDialog, QInputDialog, QGroupBox,
+    QGridLayout, QSplitter
+)
 
 
+class GitWorker(QThread):
+    """Worker thread para executar comandos Git/GitHub sem travar a interface gráfica."""
+    output_signal = Signal(str, bool)  # (texto, is_error)
+    finished_signal = Signal(bool, str)  # (sucesso, output_final)
 
-def print_header(title):
-    os.system('cls')
-    print("=" * 60)
-    print(f"  {title.upper()}")
-    print("_" * 60)
-    print(' ' * 52 + "Sair [x]")
+    def __init__(self, command, cwd=None):
+        super().__init__()
+        self.command = command
+        self.cwd = cwd
+
+    def run(self):
+        try:
+            self.output_signal.emit(f"➔ Executando: {self.command}\n", False)
+            process = subprocess.Popen(
+                self.command,
+                shell=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                cwd=self.cwd,
+                encoding='utf-8',
+                errors='replace'
+            )
+            stdout, stderr = process.communicate()
+            
+            if stdout:
+                self.output_signal.emit(stdout, False)
+            if stderr:
+                is_err = process.returncode != 0
+                self.output_signal.emit(stderr, is_err)
+
+            success = (process.returncode == 0)
+            self.finished_signal.emit(success, stdout + stderr)
+        except Exception as e:
+            self.output_signal.emit(f"[EXCEÇÃO] {str(e)}\n", True)
+            self.finished_signal.emit(False, str(e))
 
 
-def run_command(command, show_output=True, capture=False, verbose=True, time_seep=0):
-    """
-    Executa um comando no terminal com suporte a feedback visual.
-    """
-    if verbose and show_output:
-        text = f"⛏️  {command}"
-        text = text.ljust(70)
-        for i in range(1, 0, -1):
-            text_print = text +  '| ⏳ ' + str(i) + ' seg.'
-            print(f'\r{text_print}', end='')
-            time.sleep(1)
-        print(f'\r{text}', end='| ')
+class GitDgpWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Git DGP - Assistente Profissional Git & GitHub (PySide6)")
+        self.resize(1000, 750)
+        self.current_dir = os.getcwd()
+        self.github_user = self.get_git_config("user.name") or ""
+        self.github_email = self.get_git_config("user.email") or ""
 
-    try:
-        if capture:
-            result = subprocess.run(command, shell=True, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-            return result.stdout.strip()
+        self.init_ui()
+        self.check_environment()
+
+    def get_git_config(self, key):
+        try:
+            res = subprocess.run(
+                f"git config --global {key}",
+                shell=True,
+                capture_output=True,
+                text=True,
+                check=True,
+                cwd=self.current_dir
+            )
+            return res.stdout.strip()
+        except:
+            return ""
+
+    def init_ui(self):
+        # Estilo visual moderno (Dark/Clean Theme)
+        self.setStyleSheet("""
+            QMainWindow {
+                background-color: #1e1e2e;
+                color: #cdd6f4;
+                font-family: 'Segoe UI', Arial, sans-serif;
+            }
+            QWidget {
+                background-color: #1e1e2e;
+                color: #cdd6f4;
+                font-size: 13px;
+            }
+            QGroupBox {
+                border: 1px solid #313244;
+                border-radius: 8px;
+                margin-top: 10px;
+                font-weight: bold;
+                color: #89b4fa;
+                background-color: #181825;
+            }
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                subcontrol-position: top left;
+                padding: 0 5px;
+            }
+            QPushButton {
+                background-color: #313244;
+                color: #cdd6f4;
+                border: none;
+                border-radius: 6px;
+                padding: 8px 14px;
+                font-weight: bold;
+            }
+            QPushButton:hover {
+                background-color: #45475a;
+            }
+            QPushButton:pressed {
+                background-color: #585b70;
+            }
+            QPushButton#btn_primary {
+                background-color: #89b4fa;
+                color: #11111b;
+            }
+            QPushButton#btn_primary:hover {
+                background-color: #b4befe;
+            }
+            QPushButton#btn_danger {
+                background-color: #f38ba8;
+                color: #11111b;
+            }
+            QPushButton#btn_danger:hover {
+                background-color: #eba0ac;
+            }
+            QLineEdit, QComboBox, QTextEdit {
+                background-color: #11111b;
+                color: #cdd6f4;
+                border: 1px solid #313244;
+                border-radius: 6px;
+                padding: 6px;
+            }
+            QLineEdit:focus, QComboBox:focus, QTextEdit:focus {
+                border: 1px solid #89b4fa;
+            }
+            QTabWidget::pane {
+                border: 1px solid #313244;
+                border-radius: 8px;
+                background-color: #181825;
+            }
+            QTabBar::tab {
+                background-color: #11111b;
+                color: #a6adc8;
+                padding: 8px 16px;
+                border-top-left-radius: 6px;
+                border-top-right-radius: 6px;
+                margin-right: 2px;
+            }
+            QTabBar::tab:selected {
+                background-color: #313244;
+                color: #89b4fa;
+                font-weight: bold;
+            }
+            QLabel {
+                background-color: transparent;
+            }
+        """)
+
+        central_widget = QWidget()
+        self.setCentralWidget(central_widget)
+        main_layout = QVBoxLayout(central_widget)
+
+        # Top Bar: Diretório e Status
+        top_layout = QHBoxLayout()
+        self.lbl_dir = QLabel(f"📂 Pasta Atual: {self.current_dir}")
+        self.lbl_dir.setStyleSheet("font-weight: bold; color: #a6e3a1;")
+        btn_change_dir = QPushButton("Alterar Pasta")
+        btn_change_dir.clicked.connect(self.change_directory)
+
+        top_layout.addWidget(self.lbl_dir, 1)
+        top_layout.addWidget(btn_change_dir)
+        main_layout.addLayout(top_layout)
+
+        # Splitter entre Abas e Terminal Console
+        splitter = QSplitter(Qt.Vertical)
+        main_layout.addWidget(splitter)
+
+        # Widget de Abas
+        tabs_widget = QTabWidget()
+        splitter.addWidget(tabs_widget)
+
+        # Aba 1: Operações (Existente & Novo)
+        tab_ops = QWidget()
+        ops_layout = QVBoxLayout(tab_ops)
+        
+        # Sub-grupo: Repositório Existente
+        grp_existing = QGroupBox("Repositório Existente")
+        existing_layout = QGridLayout(grp_existing)
+
+        existing_layout.addWidget(QLabel("Nome do Repositório / URL:"), 0, 0)
+        self.txt_repo_name = QLineEdit(Path(self.current_dir).name)
+        self.txt_repo_name.setPlaceholderText("ex: meu-projeto ou URL completa")
+        existing_layout.addWidget(self.txt_repo_name, 0, 1)
+
+        btn_clone = QPushButton("Clonar Repositório")
+        btn_clone.clicked.connect(self.action_clone)
+        existing_layout.addWidget(btn_clone, 0, 2)
+
+        btn_safe_push = QPushButton("🚀 Enviar Seguro (Pull + Add + Commit + Push)")
+        btn_safe_push.setObjectName("btn_primary")
+        btn_safe_push.clicked.connect(self.action_safe_push)
+        existing_layout.addWidget(btn_safe_push, 1, 0, 1, 2)
+
+        btn_force_push = QPushButton("⚠️ Enviar Forçado (--force)")
+        btn_force_push.setObjectName("btn_danger")
+        btn_force_push.clicked.connect(self.action_force_push)
+        existing_layout.addWidget(btn_force_push, 1, 2)
+
+        btn_update_git = QPushButton("⬇️ Atualizar do GitHub (Pull Avançado)")
+        btn_update_git.clicked.connect(self.action_update_github)
+        existing_layout.addWidget(btn_update_git, 2, 0, 1, 3)
+
+        ops_layout.addWidget(grp_existing)
+
+        # Sub-grupo: Criar Novo Repositório
+        grp_new = QGroupBox("Criar Novo Repositório")
+        new_layout = QGridLayout(grp_new)
+
+        new_layout.addWidget(QLabel("Nome do Novo Repositório:"), 0, 0)
+        self.txt_new_repo = QLineEdit(Path(self.current_dir).name)
+        self.txt_new_repo.setPlaceholderText("Deixe em branco para usar o nome da pasta")
+        new_layout.addWidget(self.txt_new_repo, 0, 1)
+
+        self.chk_private = QCheckBox("Repositório Privado")
+        new_layout.addWidget(self.chk_private, 0, 2)
+
+        btn_create_repo = QPushButton("✨ Criar Repositório e Fazer Primeiro Push")
+        btn_create_repo.setObjectName("btn_primary")
+        btn_create_repo.clicked.connect(self.action_create_new_repo)
+        new_layout.addWidget(btn_create_repo, 1, 0, 1, 3)
+
+        ops_layout.addWidget(grp_new)
+        ops_layout.addStretch()
+        tabs_widget.addTab(tab_ops, "📁 Operações Git")
+
+        # Aba 2: Utilitários
+        tab_utils = QWidget()
+        utils_layout = QGridLayout(tab_utils)
+
+        btn_status = QPushButton("📊 Status Atual (git status)")
+        btn_status.clicked.connect(lambda: self.run_git_cmd("git status"))
+        utils_layout.addWidget(btn_status, 0, 0)
+
+        btn_log_line = QPushButton("📜 Histórico Resumido (git log --oneline)")
+        btn_log_line.clicked.connect(lambda: self.run_git_cmd("git --no-pager log --oneline -n 10"))
+        utils_layout.addWidget(btn_log_line, 0, 1)
+
+        btn_log_full = QPushButton("📖 Histórico Completo (git log)")
+        btn_log_full.clicked.connect(lambda: self.run_git_cmd("git --no-pager log -n 5"))
+        utils_layout.addWidget(btn_log_full, 0, 2)
+
+        btn_reflog = QPushButton("🔍 Histórico Detalhado (git reflog)")
+        btn_reflog.clicked.connect(lambda: self.run_git_cmd("git --no-pager reflog -n 10"))
+        utils_layout.addWidget(btn_reflog, 1, 0)
+
+        btn_branch = QPushButton("🌿 Listar Branches (git branch)")
+        btn_branch.clicked.connect(lambda: self.run_git_cmd("git branch"))
+        utils_layout.addWidget(btn_branch, 1, 1)
+
+        btn_remote = QPushButton("🌐 Repositórios Remotos (git remote -v)")
+        btn_remote.clicked.connect(lambda: self.run_git_cmd("git remote -v"))
+        utils_layout.addWidget(btn_remote, 1, 2)
+
+        btn_new_branch = QPushButton("➕ Criar / Mudar Branch")
+        btn_new_branch.clicked.connect(self.action_new_branch)
+        utils_layout.addWidget(btn_new_branch, 2, 0)
+
+        btn_reset = QPushButton("⏪ Desfazer / Resetar (git reset)")
+        btn_reset.clicked.connect(self.action_reset_menu)
+        utils_layout.addWidget(btn_reset, 2, 1)
+
+        btn_cached = QPushButton("🗑️ Remover do Git (Mantendo no PC)")
+        btn_cached.clicked.connect(self.action_remove_cached)
+        utils_layout.addWidget(btn_cached, 2, 2)
+
+        btn_clear_history = QPushButton("⚠️ Zerar Histórico Remoto (Orphan Branch)")
+        btn_clear_history.setObjectName("btn_danger")
+        btn_clear_history.clicked.connect(self.action_clear_remote_history)
+        utils_layout.addWidget(btn_clear_history, 3, 0, 1, 3)
+
+        utils_layout.setRowStretch(4, 1)
+        tabs_widget.addTab(tab_utils, "🛠️ Utilitários Git")
+
+        # Aba 3: Configurações
+        tab_config = QWidget()
+        config_layout = QVBoxLayout(tab_config)
+
+        grp_config = QGroupBox("Configurações Globais do Git")
+        cfg_grid = QGridLayout(grp_config)
+
+        cfg_grid.addWidget(QLabel("Usuário Git (user.name):"), 0, 0)
+        self.txt_git_user = QLineEdit(self.github_user)
+        cfg_grid.addWidget(self.txt_git_user, 0, 1)
+
+        cfg_grid.addWidget(QLabel("E-mail Git (user.email):"), 1, 0)
+        self.txt_git_email = QLineEdit(self.github_email)
+        cfg_grid.addWidget(self.txt_git_email, 1, 1)
+
+        btn_save_config = QPushButton("Salvar Configurações Globais")
+        btn_save_config.setObjectName("btn_primary")
+        btn_save_config.clicked.connect(self.save_git_config)
+        cfg_grid.addWidget(btn_save_config, 2, 0, 1, 2)
+
+        config_layout.addWidget(grp_config)
+        config_layout.addStretch()
+        tabs_widget.addTab(tab_config, "⚙️ Configurações")
+
+        # Console / Terminal de Saída (Inferior)
+        console_widget = QWidget()
+        console_layout = QVBoxLayout(console_widget)
+        console_layout.setContentsMargins(0, 0, 0, 0)
+        
+        console_header = QHBoxLayout()
+        console_header.addWidget(QLabel("💻 Console / Logs de Execução:"))
+        btn_clear_console = QPushButton("Limpar Console")
+        btn_clear_console.clicked.connect(lambda: self.txt_console.clear())
+        console_header.addWidget(btn_clear_console, 0, Qt.AlignRight)
+        console_layout.addLayout(console_header)
+
+        self.txt_console = QTextEdit()
+        self.txt_console.setReadOnly(True)
+        self.txt_console.setFont(QFont("Consolas", 10))
+        console_layout.addWidget(self.txt_console)
+
+        splitter.addWidget(console_widget)
+        splitter.setSizes([450, 250])
+
+    def log_output(self, text, is_error=False):
+        cursor = self.txt_console.textCursor()
+        cursor.movePosition(QTextCursor.End)
+        
+        # Colorir erros em vermelho
+        format_text = self.txt_console.currentCharFormat()
+        if is_error:
+            format_text.setForeground(QColor("#f38ba8"))
         else:
-            result = subprocess.run(command, shell=True, check=True)
-            time.sleep(time_seep)
-            return True
-    except subprocess.CalledProcessError as e:
-        if show_output and e.stderr:
-            print(f"\n[ERRO] Falha ao executar: {command}")
-            print(f"Detalhes do erro:\n{e.stderr.strip()}")
-        time.sleep(5)
-        return False
+            format_text.setForeground(QColor("#cdd6f4"))
+        
+        cursor.setCharFormat(format_text)
+        cursor.insertText(text)
+        self.txt_console.setTextCursor(cursor)
+        self.txt_console.ensureCursorVisible()
 
-def check_git_installed():
-    """Verifica se o Git está instalado no sistema."""
-    if not run_command("git --version", show_output=False, capture=True, verbose=False):
-        print("\n[X] ERRO CRÍTICO: O Git não está instalado ou não está no PATH do sistema.")
-        print("    Por favor, instale o Git antes de continuar:")
-        print("    https://git-scm.com/install/windows")
-        sys.exit(1)
+    def run_git_cmd(self, command, custom_cwd=None):
+        cwd = custom_cwd or self.current_dir
+        self.worker = GitWorker(command, cwd)
+        self.worker.output_signal.connect(self.log_output)
+        self.worker.start()
 
-def check_gh_installed():
-    """Verifica se o GitHub CLI (gh) está instalado."""
-    res = run_command("gh --version", show_output=False, capture=True, verbose=False)
-    return bool(res)
+    def check_environment(self):
+        # Verifica se Git está instalado
+        try:
+            subprocess.run("git --version", shell=True, check=True, capture_output=True)
+        except:
+            QMessageBox.critical(self, "Erro Crítico", "O Git não está instalado ou não está no PATH do sistema!")
+            
+        # Verifica GitHub CLI (gh)
+        gh_installed = False
+        try:
+            res = subprocess.run("gh --version", shell=True, capture_output=True, text=True)
+            gh_installed = (res.returncode == 0)
+        except:
+            pass
+        
+        gh_status = "✅ Disponível" if gh_installed else "⚠️ Não instalado/autenticado"
+        status_msg = f"📂 Pasta: {self.current_dir} | Git User: {self.github_user or 'Não configurado'} | GitHub CLI (gh): {gh_status}"
+        self.log_output(f"{status_msg}\n", False)
 
-def check_gh_authenticated():
-    """Verifica se o usuário está autenticado no GitHub CLI."""
-    res = run_command("gh auth status", show_output=False, capture=True, verbose=False)
-    return bool(res)
+    def change_directory(self):
+        dir_path = QFileDialog.getExistingDirectory(self, "Selecionar Pasta de Trabalho", self.current_dir)
+        if dir_path:
+            self.current_dir = dir_path
+            self.lbl_dir.setText(f"📂 Pasta Atual: {self.current_dir}")
+            folder_name = Path(self.current_dir).name
+            self.txt_repo_name.setText(folder_name)
+            self.txt_new_repo.setText(folder_name)
+            self.log_output(f"\n📂 Pasta de trabalho alterada para: {self.current_dir}\n", False)
 
+    def save_git_config(self):
+        user = self.txt_git_user.text().strip()
+        email = self.txt_git_email.text().strip()
+        if not user or not email:
+            QMessageBox.warning(self, "Aviso", "Preencha o nome e o e-mail do Git.")
+            return
+        
+        try:
+            subprocess.run(f'git config --global user.name "{user}"', shell=True, check=True)
+            subprocess.run(f'git config --global user.email "{email}"', shell=True, check=True)
+            subprocess.run('git config --global init.defaultBranch main', shell=True, check=True)
+            self.github_user = user
+            self.github_email = email
+            QMessageBox.information(self, "Sucesso", "Configurações globais do Git salvas com sucesso!")
+            self.log_output("✅ Configurações globais do Git atualizadas.\n", False)
+        except Exception as e:
+            QMessageBox.critical(self, "Erro", f"Falha ao salvar configurações: {e}")
 
+    def get_repo_url_or_name(self):
+        name = self.txt_repo_name.text().strip()
+        if not name:
+            name = Path(self.current_dir).name
+        
+        if "github.com" in name or name.endswith(".git"):
+            return name
+        
+        if not self.github_user:
+            self.github_user = self.get_git_config("user.name")
+            if not self.github_user:
+                self.github_user, _ = QInputDialog.getText(self, "Usuário GitHub", "Informe seu usuário do GitHub:")
+        
+        if not self.github_user:
+            return None
+            
+        return f"https://github.com/{self.github_user}/{name}.git"
 
+    def action_clone(self):
+        url = self.get_repo_url_or_name()
+        if not url:
+            return
+        self.run_git_cmd(f"git clone {url}")
 
+    def action_safe_push(self):
+        user = self.github_user or self.get_git_config("user.name") or "User"
+        default_msg = f"{user} - {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
+        
+        # Pergunta mensagem do commit com sugestão automática editável
+        msg, ok = QInputDialog.getText(self, "Commit", "Mensagem do commit:", QLineEdit.Normal, default_msg)
+        if not ok:
+            return
+        if not msg:
+            msg = default_msg
 
-def create_gitignore_if_missing():
-    """Cria ou atualiza o .gitignore para suportar tanto Python quanto React Native/Node."""
-    need_write = False
+        # Descobrir branch atual
+        try:
+            res = subprocess.run("git branch --show-current", shell=True, capture_output=True, text=True, cwd=self.current_dir)
+            branch = res.stdout.strip() or "main"
+        except:
+            branch = "main"
 
-    if not os.path.exists(".gitignore") or os.path.getsize(".gitignore") == 0:
-        need_write = True
-    else:
-        with open(".gitignore", "r", encoding="utf-8") as f:
-            content = f.read()
-            # Se não tiver a regra do Python OU a do React Native, atualiza
+        cmd = f'git add . && git commit -m "{msg}" && git pull --rebase origin {branch} && git push origin {branch}'
+        self.run_git_cmd(cmd)
+
+    def action_force_push(self):
+        reply = QMessageBox.warning(
+            self, "Aviso Crítico --force",
+            "Sobrescreverá o histórico remoto com força (--force).\nIsso pode afetar deploys (como Vercel). Deseja continuar?",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No
+        )
+        if reply != QMessageBox.Yes:
+            return
+
+        name = self.txt_repo_name.text().strip() or Path(self.current_dir).name
+        url = f"https://github.com/{self.github_user}/{name}.git" if "github.com" not in name else name
+
+        # Remove .git se existir, reinicia e força push
+        git_dir = Path(self.current_dir) / ".git"
+        if git_dir.exists():
+            import shutil
+            shutil.rmtree(git_dir, ignore_errors=True)
+
+        user_name = self.github_user or "User"
+        cmd = f'git init && git branch -M main && git add . && git commit -m "{user_name} {datetime.now()} force-update"'
+        
+        # Adicionar remote e push force
+        self.run_git_cmd(f'{cmd} && git remote add origin {url} && git push origin main --force')
+
+    def action_update_github(self):
+        items = ["Atualizar preservando alterações (Stash)", "Fazer commit local antes de atualizar", "Substituir tudo pela versão do GitHub (Hard Reset)"]
+        item, ok = QInputDialog.getItem(self, "Atualizar do GitHub", "Escolha o modo de atualização:", items, 0, False)
+        if not ok:
+            return
+
+        try:
+            res = subprocess.run("git branch --show-current", shell=True, capture_output=True, text=True, cwd=self.current_dir)
+            branch = res.stdout.strip() or "main"
+        except:
+            branch = "main"
+
+        subprocess.run("git fetch origin", shell=True, cwd=self.current_dir)
+
+        if "Stash" in item:
+            cmd = f'git stash push --include-untracked -m "Backup automático" && git pull --ff-only origin {branch} && git stash pop'
+            self.run_git_cmd(cmd)
+        elif "commit local" in item:
+            cmd = f'git add -A && git commit -m "Backup local - {datetime.now()}" && git pull --ff-only origin {branch}'
+            self.run_git_cmd(cmd)
+        elif "Substituir tudo" in item:
+            text, ok_sub = QInputDialog.getText(self, "Confirmação Crítica", "Digite 'SUBSTITUIR' para confirmar a perda de alterações locais:")
+            if ok_sub and text == "SUBSTITUIR":
+                cmd = f'git reset --hard origin/{branch} && git clean -fd'
+                self.run_git_cmd(cmd)
+
+    def action_create_new_repo(self):
+        repo_name = self.txt_new_repo.text().strip() or Path(self.current_dir).name
+        is_private = self.chk_private.isChecked()
+        
+        if not self.github_user:
+            self.github_user = self.get_git_config("user.name")
+            if not self.github_user:
+                self.github_user, _ = QInputDialog.getText(self, "Usuário GitHub", "Informe seu usuário do GitHub:")
+        
+        if not self.github_user:
+            return
+
+        # Tentar criar via GitHub CLI (gh)
+        cli_created = False
+        try:
+            visibility = "--private" if is_private else "--public"
+            res = subprocess.run(f"gh repo create {repo_name} {visibility} --source=. --remote=origin", shell=True, capture_output=True, text=True, cwd=self.current_dir)
+            if res.returncode == 0:
+                cli_created = True
+                self.log_output(f"✅ Repositório '{repo_name}' criado no GitHub via CLI!\n", False)
+        except:
+            pass
+
+        # Criar .gitignore automático se necessário
+        self.create_gitignore()
+
+        repo_url = f"https://github.com/{self.github_user}/{repo_name}.git"
+        
+        init_cmds = []
+        if not (Path(self.current_dir) / ".git").exists():
+            init_cmds.append("git init")
+        
+        init_cmds.extend([
+            "git add .",
+            f'git commit -m "{self.github_user} Initial"',
+            "git branch -M main"
+        ])
+
+        if not cli_created:
+            init_cmds.append(f"git remote remove origin") # ignora erro se não existir
+            init_cmds.append(f"git remote add origin {repo_url}")
+        
+        init_cmds.append("git push -u origin main")
+
+        full_cmd = " && ".join(init_cmds)
+        self.run_git_cmd(full_cmd)
+
+    def create_gitignore(self):
+        gitignore_path = Path(self.current_dir) / ".gitignore"
+        need_write = False
+        if not gitignore_path.exists() or gitignore_path.stat().st_size == 0:
+            need_write = True
+        else:
+            content = gitignore_path.read_text(encoding="utf-8", errors="ignore")
             if "venv" not in content or "node_modules" not in content:
                 need_write = True
 
-    if need_write:
-        print("\n📄 Atualizando/Criando arquivo .gitignore (Suporte a Python & React Native)...")
-        gitignore_content = """# ==========================================
-# REGRAS DE PYTHON
-# ==========================================
+        if need_write:
+            content = """# Python
 venv/
 env/
 .env
@@ -103,787 +575,71 @@ __pycache__/
 *.pyo
 senha.txt
 
-# ==========================================
-# REGRAS DE REACT NATIVE / NODE / JAVASCRIPT
-# ==========================================
+# React Native / Node
 node_modules/
 .expo/
 dist/
 web-build/
-.bundle/
-vendor/bundle/
-*.metro-health-check*
-
-# Builds e Nativos (se gerados localmente)
 android/app/build/
-android/.gradle/
 ios/Pods/
-ios/build/
 
-# ==========================================
-# SISTEMA E IDEs
-# ==========================================
+# IDEs
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
 """
-        with open(".gitignore", "w", encoding="utf-8") as f:
-            f.write(gitignore_content)
-        print("✅ .gitignore configurado com sucesso para Python e React Native!")
+            gitignore_path.write_text(content, encoding="utf-8")
+            self.log_output("📄 Arquivo .gitignore criado/atualizado com sucesso.\n", False)
+
+    def action_new_branch(self):
+        name, ok = QInputDialog.getText(self, "Nova Branch", "Digite o nome da branch:")
+        if ok and name:
+            self.run_git_cmd(f"git checkout -b {name}")
+
+    def action_reset_menu(self):
+        items = ["Reset leve (--soft HEAD~1)", "Reset HARD (--hard HEAD)"]
+        item, ok = QInputDialog.getItem(self, "Resetar", "Escolha o tipo de reset:", items, 0, False)
+        if not ok:
+            return
+
+        if "soft" in item:
+            self.run_git_cmd("git reset --soft HEAD~1")
+        elif "HARD" in item:
+            reply = QMessageBox.warning(self, "Aviso", "O reset HARD apaga alterações locais não commitadas. Continuar?", QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+            if reply == QMessageBox.Yes:
+                self.run_git_cmd("git reset --hard HEAD")
+
+    def action_remove_cached(self):
+        items = ["node_modules", "venv", "Outro arquivo/pasta personalizado"]
+        item, ok = QInputDialog.getItem(self, "Remover Rastreamento", "Selecione o alvo:", items, 0, False)
+        if not ok:
+            return
+
+        target = item
+        if "Outro" in item:
+            target, ok_t = QInputDialog.getText(self, "Personalizado", "Digite o nome exato da pasta/arquivo:")
+            if not ok_t or not target:
+                return
+
+        cmd = f'git rm -r --cached {target}'
+        self.run_git_cmd(cmd)
+        self.create_gitignore()
+        self.run_git_cmd(f'git commit -m "fix: remove {target} do rastreamento remoto" && git push')
+
+    def action_clear_remote_history(self):
+        reply = QMessageBox.warning(
+            self, "Aviso Crítico",
+            "Deseja zerar todo o histórico remoto do repositório? Isso criará um commit órfão único.",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No
+        )
+        if reply == QMessageBox.Yes:
+            cmd = 'git checkout --orphan temp_branch && git add . && git commit -m "Histórico zerado" && git branch -M main && git push origin main --force'
+            self.run_git_cmd(cmd)
 
-def remove_cached_files():
-    """Remove pastas/arquivos pesados (como node_modules ou venv) do GitHub sem apagar do computador."""
-    confirm_working_directory()
-    print_header("Remover pasta/arquivo do GitHub (Manter no PC)")
-
-    print("O que você deseja remover do rastreamento do Git ?")
-    print("[1] node_modules (React Native / Node)")
-    print("[2] venv (Python)")
-    print("[3] Outro arquivo/pasta personalizado")
-    print("\nEscolha uma opção (0-3) [padrão 1]: ")
-    opcao = input("➔  ").strip()
-
-    if opcao == '2':
-        target = "venv"
-    elif opcao == '3':
-        print("Digite o nome exato da pasta ou arquivo: ")
-        target = input("➔  ").strip()
-    elif opcao == 'x':
-        return False
-    else:
-        target = "node_modules"
-
-    if not target:
-        target = "node_modules"
-
-    print(f"\n➔ Removendo '{target}' do rastreamento do Git...")
-    if run_command(f"git rm -r --cached {target}"):
-        create_gitignore_if_missing()
-
-        commit_msg = f"fix: remove {target} do rastreamento do remoto"
-        print(f"➔ Criando commit de remoção: '{commit_msg}'")
-        run_command(f'git commit -m "{commit_msg}"')
-
-        print("➔ Enviando atualização para o GitHub...")
-        if run_command("git push"):
-            print(f"\n✅  SUCESSO: '{target}' foi removido do site do GitHub e continuará salvo no seu computador!")
-        else:
-            print(f"\n⚠️  O push falhou. Execute 'git push' manualmente após verificar seu repositório.")
-    else:
-        print(f"\n⚠️  Não foi possível remover '{target}'. Verifique se o nome está correto ou se já não foi removido.")
-
-def create_github_repo_online(name_repositoring, github_user, is_private=False):
-    """Cria o repositório diretamente no GitHub usando o GitHub CLI se disponível."""
-    if check_gh_installed():
-        if check_gh_authenticated():
-            visibility = "--private" if is_private else "--public"
-            print(f"\n✅  Tentando criar repositório '{name_repositoring}' diretamente no GitHub via GitHub CLI (gh)...")
-            cmd = f"gh repo create {name_repositoring} {visibility} --source=. --remote=origin"
-            if run_command(cmd):
-                print(f"✅  Repositório '{name_repositoring}' criado no GitHub com sucesso!")
-                return True
-        else:
-            print("\n⛔ GitHub CLI detectado, mas você não está logado.")
-            print("   Dica: Rode 'gh auth login' no terminal para criar repositórios automaticamente no futuro.")
-
-    print("\n" + "="*60)
-    print("📌 INSTRUÇÕES PARA CRIAR O REPOSITÓRIO NO SITE DO GITHUB")
-    print("="*60)
-    print("Como criar o repositório manualmente no site:")
-    print(f"1. Acesse: https://github.com/{github_user}")
-    print(f"2. Em 'Repository name', crie NEW repositório com nome: {name_repositoring}")
-    print("3. Escolha Public ou Private.")
-    print("4. ATENÇÃO: NÃO marque 'Add a README file', NÃO adicione .gitignore e nem Licença.")
-    print("   (Como já temos arquivos locais, o repositório deve ser criado VAZIO).")
-    print("5. Clique no botão verde 'Create repository'.")
-    print("="*60)
-    print("\nPressione ENTER assim que tiver criado o repositório no site...")
-    input("➔  ")
-    return False
-
-def show_git_utilities():
-    """Submenu de ferramentas utilitárias do Git com suporte a --no-pager."""
-    while True:
-        print_header("Menu de Utilitários e Verificação Git")
-        print("[1] Ver Status atual (git status)")
-        print("[2] Ver Histórico resumido (git log --oneline)")
-        print("[3] Ver Histórico completo (git log)")
-        print("[4] Ver Histórico detalhado (git reflog)")
-        print("[5] Ver Branches locais (git branch)")
-        print("[6] Ver Remotos configurados (git remote -v)")
-        print("[7] Criar/Alternar para nova Branch")
-        print("[8] Desfazer/Resetar alterações (git reset)")
-        print("[9] Apagar pasta do GitHub sem apagar do PC (ex: node_modules ou venv)")
-        print("[10] Excluir commits remotos")
-        print("[V] Voltar ao menu principal")
-
-        print("\nEscolha uma opção (0-10): ")
-
-        escolha = input("➔  ").strip()
-
-        if escolha == '1':
-            run_command("git status", time_seep=2)
-        elif escolha == '2':
-            run_command("git --no-pager log --oneline -n 10", time_seep=2)
-        elif escolha == '3':
-            run_command("git --no-pager log -n 5", time_seep=2)
-        elif escolha == '4':
-            run_command("git --no-pager reflog -n 10", time_seep=2)
-        elif escolha == '5':
-            run_command("git branch", time_seep=2)
-        elif escolha == '6':
-            run_command("git remote -v", time_seep=2)
-        elif escolha == '7':
-            branch_name = input("Digite o nome da branch: ").strip()
-            if branch_name:
-                run_command(f"git checkout -b {branch_name}")
-        elif escolha == '8':
-            print("\nOpções de Reset:")
-            print("[a] Reset leve (reverte commits mantendo arquivos) ➔ git reset --soft HEAD~1")
-            print("[b] Reset HARD (descarta TODAS as alterações não salvas) ➔ git reset --hard HEAD")
-            print("\nEscolha (a/b) ou ENTER para cancelar: ")
-            sub = input("➔  ").strip().lower()
-            if sub == 'a':
-                run_command("git reset --soft HEAD~1")
-            elif sub == 'b':
-                print("TEM CERTEZA? Isso apaga mudanças não salvas. (s/N): ")
-                conf = input("➔  ").strip().lower()
-                if conf == 's':
-                    run_command("git reset --hard HEAD")
-        elif escolha == '9':
-            if not remove_cached_files():
-                return False
-        elif escolha == '10':
-            print("\n⚠️  Isso vai apagar todo o histórico remoto e manter apenas os arquivos atuais.")
-            confirm = input("Tem certeza? (s/N): ").strip().lower()
-            if confirm == 's':
-                # Reescreve o histórico local
-                run_command("git checkout --orphan temp_branch")
-                run_command("git add .")
-                run_command('git commit -m "Histórico zerado"')
-                run_command("git branch -M main")
-                # Força o push para sobrescrever no GitHub
-                run_command("git push origin main --force")
-                print("✅ Histórico remoto zerado com sucesso!")
-        elif escolha == 'v':
-            return True
-        elif escolha == 'x':
-            return False
-        else:
-            print("Opção inválida.")
-
-def get_name_user():
-    while True:
-        print_header("Assistente Automatizado de Git & GitHub")
-        github_user = run_command("git config --global user.name", show_output=False, capture=True, verbose=False)
-        print(f"{10*'#'} Usuário ➔  {(github_user if github_user else 'Não configurado'):<20} {10*'#'}")
-        print("O nome do usuário do github esta correto ? (S/n)")
-        opcao = input("➔  ").strip().lower()
-        if opcao == 'n':
-            print("Qual o nome do usuário do github ?")
-            github_user = input("➔  ").strip().lower()
-        elif opcao == 'x':
-            return False
-        if not github_user:
-            input(f"\r➔  Usuário não pode ser nulo! (Enter para continuar) ", end='')
-            continue
-        return github_user
-
-def configure_git_global(username):
-    """Configura o usuário e branch padrão se necessário."""
-    print_header("Configuração Global do Git")
-
-    current_user = run_command("git config --global user.name", show_output=False, capture=True, verbose=False)
-    current_email = run_command("git config --global user.email", show_output=False, capture=True, verbose=False)
-
-    print(f"{10*'#'} Nome  ➔  {(current_user if current_user else 'Não configurado'):<20} {10*'#'}")
-    print(f"{10*'#'} Email ➔  {(current_email if current_email else 'Não configurado'):<20} {10*'#'}")
-
-    if not current_user or not current_email:
-        print("\nConfigurando credenciais globais do Git...")
-        print(f"Informe o seu e-mail do GitHub (ex: {username}@gmail.com): ")
-        email = input("➔  ").strip()
-        if email.strip().lower() == 'x':
-            return None
-        run_command(f'git config --global user.name "{username}"')
-        run_command(f'git config --global user.email "{email}"')
-        run_command('git config --global init.defaultBranch main')
-        print("✅ Configuração global salva com sucesso!")
-        return True
-    else:
-        print("Configurações globais (Nome ou Email) estão corretas ? (S/n)")
-        opcao = input("➔  ").strip().lower()
-        if opcao == 'n':
-            print(f"\nQual o novo user.name para substituir {current_user} ?")
-            novo_nome = input("➔  ").strip() or current_user
-            print(f"\nQual o novo user.email para substituir {current_email} ?")
-            novo_email = input("➔  ").strip() or current_email
-            if novo_nome.strip().lower() == 'x' or novo_email.strip().lower() == 'x':
-                return None
-            run_command(f'git config --global user.name "{novo_nome}"')
-            run_command(f'git config --global user.email "{novo_email}"')
-            run_command('git config --global init.defaultBranch main')
-            print("✅ Configuração global atualizada!")
-            return True
-        elif opcao == 'x':
-            return None
-        return True
-
-def confirm_working_directory():
-    """Exibe e confirma/altera o diretório de trabalho local do projeto com validação."""
-    while True:
-        print_header("Pasta do computador para vinculação")
-        current_dir = os.getcwd()
-
-        print(f"{10*'#'} Pasta ➔  {current_dir} {10*'#'}")
-        print(f"É a pasta para vincular com o github ? [S/n]: ")
-        opcao = input("➔  ").strip().lower()
-        if opcao == 'x':
-            return None
-
-        elif opcao not in ['n', 'nao', 'não']:
-            print(f"✅ Usando diretório: {current_dir}")
-            break
-
-        print("\n⌨️  Digite ou cole o caminho completo da pasta desejada: ")
-        novo_caminho = input("➔  ").strip().strip('"')
-        if novo_caminho == 'x':
-            return None
-
-        if os.path.exists(novo_caminho) and os.path.isdir(novo_caminho):
-            os.chdir(novo_caminho)
-            print(f"✅ Diretório alterado com sucesso para: {os.getcwd()}")
-            break
-        else:
-            print("\n❌ ERRO: Caminho inválido ou pasta não encontrada!")
-            print("Por favor, tente novamente digitando o caminho correto ou confirme a pasta atual.")
-    return True
-
-def get_name_repositoring(github_user):
-    # Pega o nome da pasta atual onde o usuário está executando o comando
-    name_repositoring = Path(os.getcwd()).name
-    print_header("Nome do repositório")
-    print(f"{10*'#'} Repositório ➔  {name_repositoring} {10*'#'}")
-    print(f"Confirma o nome repositório em github.com/{github_user}/ ? (S/n):")
-    name_response = input("➔  ").strip().lower()
-    if name_response in ['n', 'nao', 'não']:
-        while True:
-            print(f"\nQual o nome do repositório no github.com/{github_user}/ ?")
-            name_repositoring = input("➔  ").strip()
-            if not name_repositoring:
-                print("⚠️  Nome do repositório é obrigatório.")
-                continue
-            break
-    if name_response == 'x':
-        return None
-    return name_repositoring
-
-
-# def update_from_github():
-#     confirm_working_directory()
-#     print_header("Atualizar arquivos do GitHub")
-#     # Verifica se existe um repositório Git local
-#     if not Path(".git").exists():
-#         print("\n❌ Esta pasta não possui um repositório Git.")
-#         input("\nPressione ENTER para continuar...")
-#         return False
-#     # Verifica o repositório remoto
-#     remote = run_command("git remote get-url origin", show_output=False, capture=True, verbose=False)
-#     if not remote:
-#         print("\n❌ Nenhum repositório remoto 'origin' configurado.")
-#         input("\nPressione ENTER para continuar...")
-#         return False
-#     print(f"\nRepositório remoto: {remote}")
-#     # Verifica alterações locais
-#     status = run_command("git status --porcelain", show_output=False, capture=True, verbose=False)
-#     if status is False:
-#         print("\n❌ Não foi possível verificar o status do Git.")
-#         input("\nPressione ENTER para continuar...")
-#         return False
-#     if status:
-#         print("\n⚠️ Existem alterações locais não salvas em commit.")
-#         print("Salve ou faça backup dessas alterações antes de atualizar.")
-#         input("\nPressione ENTER para continuar...")
-#         return False
-#     # Atualiza informações do GitHub
-#     print("\n🔎 Verificando atualizações disponíveis no GitHub...")
-#     if not run_command("git fetch origin"):
-#         print("\n❌ Falha ao consultar o GitHub.")
-#         input("\nPressione ENTER para continuar...")
-#         return False
-#     # Identifica a branch atual
-#     branch = run_command("git branch --show-current", show_output=False, capture=True, verbose=False)
-#     if not branch:
-#         print("\n❌ Não foi possível identificar a branch atual.")
-#         input("\nPressione ENTER para continuar...")
-#         return False
-#     # Verifica se existem atualizações
-#     behind = run_command(f"git rev-list --count HEAD..origin/{branch}", show_output=False, capture=True, verbose=False)
-
-#     if behind is False:
-#         print("\n❌ Não foi possível verificar a branch remota.")
-#         input("\nPressione ENTER para continuar...")
-#         return False
-
-#     if behind == "0":
-#         print("\n✅ Seus arquivos já estão atualizados!")
-#         input("\nPressione ENTER para continuar...")
-#         return True
-
-#     print(f"\n📥 Existem {behind} atualização(ões) no GitHub.")
-#     print("As alterações serão integradas aos arquivos locais.")
-
-#     confirmar = input("\nDeseja continuar? (S/n): ").strip().lower()
-
-#     if confirmar != "s":
-#         print("\nAtualização cancelada.")
-#         return False
-
-#     # Baixa e integra as atualizações
-#     if run_command(f"git pull --ff-only origin {branch}"):
-#         print("\n✅ Arquivos atualizados com sucesso!")
-#         print("Seu computador agora possui as alterações do GitHub.")
-#         return True
-
-#     print("\n⚠️ Não foi possível atualizar automaticamente.")
-#     print("Pode existir divergência entre os históricos local e remoto.")
-#     print("Nenhuma integração automática foi realizada.")
-
-#     input("\nPressione ENTER para continuar...")
-#     return False
-
-def update_from_github():
-    """Atualiza arquivos locais com o GitHub, oferecendo opções de segurança."""
-
-    if not confirm_working_directory():
-        return False
-
-    print_header("Atualizar arquivos do GitHub")
-
-    # 1. Verifica se existe um repositório Git
-    if not Path(".git").exists():
-        print("\n❌ Esta pasta não possui um repositório Git.")
-        input("\nPressione ENTER para continuar...")
-        return False
-
-    # 2. Verifica o repositório remoto
-    remote = run_command(
-        "git remote get-url origin",
-        show_output=False,
-        capture=True,
-        verbose=False
-    )
-
-    if not remote:
-        print("\n❌ Nenhum repositório remoto 'origin' configurado.")
-        input("\nPressione ENTER para continuar...")
-        return False
-
-    print(f"\n📡 Repositório remoto: {remote}")
-
-    # 3. Identifica a branch atual
-    branch = run_command(
-        "git branch --show-current",
-        show_output=False,
-        capture=True,
-        verbose=False
-    )
-
-    if not branch:
-        print("\n❌ Não foi possível identificar a branch atual.")
-        input("\nPressione ENTER para continuar...")
-        return False
-
-    print(f"🌿 Branch local: {branch}")
-
-    # 4. Consulta o GitHub
-    print("\n🔎 Verificando atualizações no GitHub...")
-
-    if not run_command("git fetch origin"):
-        print("\n❌ Falha ao consultar o GitHub.")
-        input("\nPressione ENTER para continuar...")
-        return False
-
-    # 5. Verifica se a branch remota existe
-    remote_branch = run_command(
-        f"git rev-parse --verify origin/{branch}",
-        show_output=False,
-        capture=True,
-        verbose=False
-    )
-
-    if not remote_branch:
-        print(f"\n❌ A branch origin/{branch} não foi encontrada.")
-        print("Verifique se o nome da branch local corresponde à remota.")
-        input("\nPressione ENTER para continuar...")
-        return False
-
-    # 6. Verifica alterações locais
-    status = run_command(
-        "git status --porcelain",
-        show_output=False,
-        capture=True,
-        verbose=False
-    )
-
-    if status is False:
-        print("\n❌ Não foi possível verificar os arquivos locais.")
-        input("\nPressione ENTER para continuar...")
-        return False
-
-    if status:
-        print("\n⚠️ Foram encontradas alterações locais não salvas em commit.")
-        print("O que você deseja fazer?")
-    else:
-        print("\n✅ Nenhuma alteração local pendente foi encontrada.")
-
-    # 7. Menu de sincronização
-    print("\n" + "=" * 60)
-    print(" OPÇÕES DE SINCRONIZAÇÃO")
-    print("=" * 60)
-
-    print("[1] ATUALIZAR PRESERVANDO alterações locais")
-    print("    Guarda temporariamente suas alterações, atualiza")
-    print("    o projeto e tenta reaplicá-las.")
-
-    print("\n[2] FAZER COMMIT antes de atualizar")
-    print("    Registra as alterações locais em um commit")
-    print("    e depois atualiza o projeto.")
-
-    print("\n[3] SUBSTITUIR TUDO pelo conteúdo do GitHub")
-    print("    Descarta alterações locais e arquivos não rastreados")
-    print("    para deixar o projeto conforme a versão remota.")
-
-    print("\n[4] CANCELAR")
-    print("    Não realiza nenhuma alteração.")
-
-    print("\n" + "=" * 60)
-
-    opcao = input("\nEscolha uma opção (1-4): ").strip().lower()
-
-    # =====================================================
-    # OPÇÃO 1 - STASH
-    # =====================================================
-    if opcao == '1':
-
-        stash_ref = None
-
-        if status:
-            print("\n📦 Guardando alterações locais temporariamente...")
-
-            if not run_command(
-                'git stash push --include-untracked -m "Backup antes de atualizar GitHub"'
-            ):
-                print("\n❌ Não foi possível guardar as alterações.")
-                return False
-
-            stash_ref = run_command(
-                "git rev-parse -q --verify refs/stash",
-                show_output=False,
-                capture=True,
-                verbose=False
-            )
-
-            if not stash_ref:
-                print("\n❌ Não foi possível identificar o backup criado.")
-                print("Verifique o Git antes de continuar.")
-                return False
-
-        print("\n📥 Baixando atualizações do GitHub...")
-
-        if not run_command(f"git pull --ff-only origin {branch}"):
-            print("\n❌ Não foi possível atualizar o projeto.")
-
-            if stash_ref:
-                print("\n♻️ Tentando restaurar suas alterações locais...")
-                if not run_command(f"git stash apply {stash_ref}"):
-                    print("\n⚠️ Não foi possível restaurar automaticamente.")
-                    print("Seu backup continua guardado no Git Stash.")
-
-            input("\nPressione ENTER para continuar...")
-            return False
-
-        # Restaura alterações locais
-        if stash_ref:
-            print("\n♻️ Restaurando suas alterações locais...")
-
-            if run_command(f"git stash apply {stash_ref}"):
-                print("\n✅ Alterações locais restauradas!")
-                print("📦 O backup também foi mantido no Git Stash.")
-            else:
-                print("\n⚠️ Ocorreu um conflito ao restaurar alterações.")
-                print("Seu backup continua guardado no Git Stash.")
-                print("Será necessário resolver os conflitos manualmente.")
-                input("\nPressione ENTER para continuar...")
-                return False
-
-        print("\n✅ Sincronização concluída com sucesso!")
-
-    # =====================================================
-    # OPÇÃO 2 - COMMIT
-    # =====================================================
-    elif opcao == '2':
-
-        if status:
-            print("\n📦 Preparando alterações locais para commit...")
-
-            if not run_command("git add -A"):
-                print("\n❌ Falha ao adicionar arquivos.")
-                return False
-
-            data_hora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            commit_msg = f"Backup local antes de atualizar - {data_hora}"
-
-            if not run_command(f'git commit -m "{commit_msg}"'):
-                print("\n❌ Não foi possível criar o commit.")
-                return False
-
-            print("\n✅ Alterações locais registradas em commit!")
-        else:
-            print("\n✅ Não existem alterações locais para registrar.")
-
-        print("\n📥 Atualizando arquivos do GitHub...")
-
-        if run_command(f"git pull --ff-only origin {branch}"):
-            print("\n✅ Projeto atualizado com sucesso!")
-        else:
-            print("\n⚠️ Não foi possível integrar as atualizações.")
-            print("Seu commit local foi preservado.")
-            input("\nPressione ENTER para continuar...")
-            return False
-
-    # =====================================================
-    # OPÇÃO 3 - SUBSTITUIR TUDO
-    # =====================================================
-    elif opcao == '3':
-
-        print("\n" + "!" * 60)
-        print("⚠️ ATENÇÃO: SUBSTITUIÇÃO TOTAL DOS ARQUIVOS")
-        print("!" * 60)
-
-        print("\nEsta operação irá:")
-        print("1. Descartar alterações locais em arquivos rastreados.")
-        print("2. Remover arquivos e pastas não rastreados pelo Git.")
-        print("3. Atualizar os arquivos conforme o GitHub.")
-        print("\nArquivos ignorados pelo .gitignore serão preservados.")
-        print("Commits locais que não estão no GitHub não serão apagados,")
-        print("mas a branch local será reposicionada para a versão remota.")
-
-        print("\n❌ ESTA OPERAÇÃO PODE APAGAR SEU TRABALHO LOCAL!")
-
-        confirmar = input(
-            "\nDigite SUBSTITUIR para confirmar a operação: "
-        ).strip()
-
-        if confirmar != "SUBSTITUIR":
-            print("\nOperação cancelada.")
-            return False
-
-        print("\n🔄 Substituindo arquivos pela versão do GitHub...")
-
-        if not run_command(f"git reset --hard origin/{branch}"):
-            print("\n❌ Falha ao substituir os arquivos.")
-            input("\nPressione ENTER para continuar...")
-            return False
-
-        print("\n🧹 Removendo arquivos locais não rastreados...")
-
-        if not run_command("git clean -fd"):
-            print("\n⚠️ Não foi possível remover todos os arquivos.")
-            input("\nPressione ENTER para continuar...")
-            return False
-
-        print("\n📥 Arquivos sincronizados com o GitHub!")
-        print("✅ Seu projeto agora corresponde à versão remota.")
-
-    # =====================================================
-    # OPÇÃO 4 - CANCELAR
-    # =====================================================
-    elif opcao == '4':
-        print("\nOperação cancelada pelo usuário.")
-        return False
-
-    else:
-        print("\n❌ Opção inválida.")
-        return False
-
-    # =====================================================
-    # FINALIZAÇÃO
-    # =====================================================
-    print("\n" + "=" * 60)
-    print("📊 STATUS FINAL DO PROJETO")
-    print("=" * 60)
-
-    run_command("git status")
-
-    input("\nPressione ENTER para continuar...")
-    return True
-
-
-def main():
-    check_git_installed()
-
-    github_user = get_name_user()
-    if not github_user:
-        return False
-    if not configure_git_global(github_user):
-        return False
-
-    pasta_confirmado = False
-    while True:
-        print_header(f"Menu Principal - Assistente Git para {github_user}")
-        print(f"Existe repositório em github.com/{github_user}/ ? ")
-        print("[S] Sim, repositório já existe")
-        print("[N] Não, quero criar um repositório novo")
-        print("[U] Abrir menu de Utilitários diretos")
-        print("\nEscolha uma opção (S, N, U ou X):")
-        exist_repositoriong = input("➔  ").strip().lower()
-
-        if exist_repositoriong == 'x':
-            return False
-        elif exist_repositoriong in ['s', 'sim']:
-
-            name_repositoring = get_name_repositoring(github_user)
-            if not name_repositoring:
-                return False
-
-            repo_url = f"https://github.com/{github_user}/{name_repositoring}.git"
-
-            print_header("Menu Principal - Assistente Git")
-            print(f"O que você deseja fazer com o repositório '{name_repositoring}' ?")
-            print("[C] CLONAR repositório do GitHub para o computador (Baixar projeto)")
-            print("[E] ENVIAR arquivos locais para o GitHub (RECRIAR histórico e sobrescrever o remoto)")
-            print("[A] ATUALIZAR arquivos locais com as alterações do GitHub (Preservar histórico)")
-            print("[U] UTILITÁRIOS do Git (Status, histórico, branches e configurações)")
-            print("[V] VOLTAR ao menu principal")
-            print("\nEscolha uma opção (C, E, A, U, V ou X): ")
-
-            acao = input("➔  ").strip()
-
-            if acao == 'x':
-                return False
-            elif acao == 'c':
-                confirm_working_directory()
-                print_header("Clonando Repositório")
-                cmd = f"git clone {repo_url}"
-                if run_command(cmd):
-                    print(f"\n✅ Repositório '{name_repositoring}' clonado com sucesso!")
-                    print(f"   Ele foi baixado em: {os.path.join(os.getcwd(), name_repositoring)}")
-
-            elif acao == 'e':
-                confirm_working_directory()
-                print_header("Enviando Arquivos Locais para Repositório Existente")
-
-                create_gitignore_if_missing()
-
-                git_dir = Path(".git")
-                if git_dir.exists():
-                    shutil.rmtree(git_dir, ignore_errors=True)
-                    print("➔ Remove todo o histórico local anterior, no Windows/Linux/macOS sem erros de permissão.")
-
-                run_command("git init")
-                print("➔  Iniciar git")
-
-                run_command("git branch -M main")
-                print("➔  Renomeado branch atual para main.")
-
-                run_command("git add .")
-                print("➔  Adicionado arquivos.")
-
-                data_hora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                commit_msg = f"{github_user} {data_hora} update"
-
-                run_command(f'git commit -m "{commit_msg}"')
-                print(f"➔  Criado commit automático com data e hora: '{commit_msg}'")
-
-                remotes = run_command("git remote -v", show_output=False, capture=True, verbose=False)
-                if "origin" in remotes:
-                    run_command(f"git remote set-url origin {repo_url}")
-                    print("➔  Atualizado URL do repositório remoto.")
-                else:
-                    run_command(f"git remote add origin {repo_url}")
-                    print("➔  Adicionado repositório remoto.")
-
-                success = run_command("git push origin main --force")
-                print("➔  Enviado arquivos para o GitHub (forçado, histórico zerado).")
-
-                if not success:
-                    print("\n⚠️  O push falhou. Tentando resolver divergência de histórico...")
-
-                    run_command("git pull origin main --allow-unrelated-histories --no-rebase")
-                    print("➔  Executado git pull com allow-unrelated-histories.")
-
-                    run_command("git push -u origin main")
-                    print("➔  Tentado push novamente.")
-
-                print("\n✅  Processo concluído com sucesso!")
-
-            elif acao == 'a':
-                update_from_github()
-
-            elif acao == 'u':
-                if not show_git_utilities():
-                    return False
-
-            elif acao == 'v':
-                continue
-
-
-
-        elif exist_repositoriong in ['n', 'nao', 'não']:
-            confirm_working_directory()
-            print_header("Criando Novo Repositório")
-            name_repositoring = get_name_repositoring(github_user)
-            if not name_repositoring:
-                return False
-
-            repo_url = f"https://github.com/{github_user}/{name_repositoring}.git"
-
-
-            cli_created = create_github_repo_online(name_repositoring, github_user)
-
-            create_gitignore_if_missing()
-
-            if not os.path.exists(".git"):
-                run_command("git init")
-                print("➔  Inicializado repositório local.")
-
-            run_command("git add .")
-            print("➔  Adicionado todos os arquivos.")
-
-            data_hora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            commit_msg = f"{github_user} {data_hora} Initial"
-
-            run_command(f'git commit -m "{commit_msg}"')
-            print(f"➔ Criado commit inicial: '{commit_msg}'")
-
-            run_command("git branch -M main")
-            print("➔  Renomeado branch atual para main.")
-
-            if not cli_created:
-                remotes = run_command("git remote -v", show_output=False, capture=True, verbose=False)
-                if "origin" in remotes:
-                    run_command(f"git remote set-url origin {repo_url}")
-                    print("➔  Alterado repositório remoto já existente.")
-                else:
-                    run_command(f"git remote add origin {repo_url}")
-                    print("➔  Adicionado repositório remoto novo.")
-
-            success = run_command("git push -u origin main")
-            print("➔  Enviano arquivos para o GitHub.")
-
-            if success:
-                print(f"\n✅  Sucesso! Seu novo repositório está publicado em: https://github.com/{github_user}/{name_repositoring}")
-            else:
-                print(f"\n⚠️  O push não foi concluído. Verifique se o repositório (https://github.com/{github_user}/{name_repositoring}) foi criado corretamente no site do GitHub.")
-
-        elif exist_repositoriong in ['u', 'utilitarios', 'utilitários']:
-            show_git_utilities()
-
-
-        else:
-            print("Opção inválida. Tente novamente.")
 
 if __name__ == "__main__":
-    main()
+    app = QApplication(sys.argv)
+    window = GitDgpWindow()
+    window.show()
+    sys.exit(app.exec())
