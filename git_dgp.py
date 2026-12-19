@@ -364,7 +364,17 @@ class GitDgpWindow(QMainWindow):
         cwd = custom_cwd or self.current_dir
         self.worker = GitWorker(command, cwd)
         self.worker.output_signal.connect(self.log_output)
+        self.worker.finished_signal.connect(self.on_git_finished)
         self.worker.start()
+
+    @Slot(bool, str)
+    def on_git_finished(self, success, output):
+        if success:
+            QMessageBox.information(self, "Sucesso", "✅ Operação Git concluída com sucesso!")
+            self.log_output("\n✅ SUCESSO: Operação concluída!\n", False)
+        else:
+            QMessageBox.warning(self, "Aviso / Erro", "⚠️ A operação Git falhou ou retornou erros. Verifique o console acima.")
+            self.log_output("\n❌ FALHA: A operação encontrou erros.\n", True)
 
     def check_environment(self):
         # Verifica se Git está instalado
