@@ -1,7 +1,25 @@
-# Gerenciado automaticamente pelo Git DGP
+# Python
+venv/
+env/
+.env
 __pycache__/
+*.pyc
+*.pyo
+senha.txt
+*.exe
 build/
 dist/
-venv/
-venv_linux/
-git_dgp.exe
+
+# React Native / Node
+node_modules/
+.expo/
+dist/
+web-build/
+android/app/build/
+ios/Pods/
+
+# IDEs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
