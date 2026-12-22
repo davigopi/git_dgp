@@ -702,11 +702,11 @@ class GitDgpWindow(QMainWindow):
             need_write = True
         else:
             content = gitignore_path.read_text(encoding="utf-8", errors="ignore")
-            if "venv" not in content or "node_modules" not in content:
+            if "venv" not in content or "node_modules" not in content or "*.exe" not in content or ".wwebjs_auth" not in content or "config.json" not in content:
                 need_write = True
 
         if need_write:
-            content = """# Python
+            content = """# Python & Executables
 venv/
 env/
 .env
@@ -714,11 +714,21 @@ __pycache__/
 *.pyc
 *.pyo
 senha.txt
+*.exe
+build/
+dist/
 
-# React Native / Node
+# Config & Secrets
+config.json
+secrets.json
+*.key
+*.pem
+
+# WhatsApp Web Auth & Cache / Node
 node_modules/
 .expo/
-dist/
+.wwebjs_auth/
+.wwebjs_cache/
 web-build/
 android/app/build/
 ios/Pods/
@@ -730,7 +740,7 @@ Thumbs.db
 .idea/
 """
             gitignore_path.write_text(content, encoding="utf-8")
-            self.log_output("📄 Arquivo .gitignore criado/atualizado com sucesso.\n", False)
+            self.log_output("📄 Arquivo .gitignore criado/atualizado com sucesso (protegido contra arquivos grandes e confidenciais).\n", False)
 
     def action_new_branch(self):
         name, ok = QInputDialog.getText(self, "Nova Branch", "Digite o nome da branch:")
