@@ -40,33 +40,20 @@ URL do repositório: https://github.com/davigopi/git_dgp
 ## 3. INSTALAR E ATUALIZAÇÕES
 ---------------------------------------------------------
 
-Abra o terminal do seu computador, ative o ambiente virtual e, no diretório do repositório git_dgp, execute:
+Abra o terminal do seu computador no diretório desejado e faça o clone do repositório:
 
-### A) INSTALAR A FERRAMENTA NO COMPUTADOR
+### A) BAIXAR / CLONAR O REPOSITÓRIO
 ```bash
-pip install git+https://github.com/davigopi/git_dgp.git
+git clone https://github.com/davigopi/git_dgp.git .
 ```
 
 ### B) ATUALIZAR A FERRAMENTA NO FUTURO
-
-Alterado a versão em `pyproject.toml`:
+Para atualizar para a versão mais recente do GitHub, basta rodar:
 ```bash
-pip install --upgrade git+https://github.com/davigopi/git_dgp.git
-```
-Força a atualização:
-```bash
-pip install --force-reinstall git+https://github.com/davigopi/git_dgp.git
-```
-```bash
-pip install --upgrade --no-cache-dir git+https://github.com/davigopi/git_dgp.git
+git pull origin main
 ```
 
-### C) INSTALAR REQUIREMENTS
-```bash
-pip install -r venv\\Lib\\site-packages\\git_dgp\\requirements.txt
-```
-
-### D) GERAR EXECUTÁVEL (.EXE) AUTOMATICAMENTE
+### C) GERAR EXECUTÁVEL (.EXE) AUTOMATICAMENTE
 Basta executar o script batch na raiz do projeto:
 ```cmd
 gerar_exe_py_dgp.bat
@@ -76,17 +63,13 @@ O script irá verificar o Python, instalar dependências, compilar o executável
 ---------------------------------------------------------
 ## 4. COMO USAR NOS SEUS PROJETOS
 ---------------------------------------------------------
-- Via importação dentro de scripts Python:
-```python
-import git_dgp
-```
+- Via Executável (`git_dgp.exe`):
+  Dê dois cliques no executável gerado por `gerar_exe_py_dgp.bat` para abrir a interface gráfica de gerenciamento Git.
 - Via terminal (em qualquer pasta de projeto):
   Basta abrir o terminal na pasta desejada e digitar:
 ```bash
 python -m git_dgp
 ```
-- Via Executável (`git_dgp.exe`):
-  Dê dois cliques no executável gerado por `gerar_exe_py_dgp.bat` para abrir a interface gráfica de gerenciamento Git.
 
 ---------------------------------------------------------
 ## CÓDIGO git_dgp
@@ -145,9 +128,12 @@ class CustomGitWorker(QThread):
 
 ### C) Exemplo de Execução CLI / Teste Integrado
 ```bash
-# Executar o módulo via Python
-python -m git_dgp
+# Clonar o repositório
+git clone https://github.com/davigopi/git_dgp.git .
 
 # Gerar o executável automaticamente
 gerar_exe_py_dgp.bat
+
+# Atualizar repositório existente
+git pull origin main
 ```
