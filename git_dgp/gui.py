@@ -548,8 +548,12 @@ class GitDgpWindow(QMainWindow):
         if diff_res.returncode != 0:
             cmds.append(f'git commit -m "{msg}"')
         
-        cmds.append(f'git pull --rebase origin {branch}')
-        cmds.append(f'git push origin {branch}')
+        # Verificar se a branch remota existe antes de dar pull --rebase
+        check_remote = subprocess.run(f"git ls-remote --exit-code --heads origin {branch}", shell=True, capture_output=True, cwd=self.current_dir)
+        if check_remote.returncode == 0:
+            cmds.append(f'git pull --rebase origin {branch}')
+        
+        cmds.append(f'git push -u origin {branch}')
 
         cmd = " && ".join(cmds)
         self.run_git_cmd(cmd)
@@ -678,8 +682,7 @@ class GitDgpWindow(QMainWindow):
         subprocess.run("git add .", shell=True, cwd=self.current_dir)
         subprocess.run("git branch -M main", shell=True, cwd=self.current_dir)
 
-        if not cli_created:
-            subprocess.run(f"git remote remove origin 2>nul & git remote add origin {repo_url}", shell=True, cwd=self.current_dir)
+        subprocess.run(f"git remote remove origin 2>nul & git remote add origin {repo_url}", shell=True, cwd=self.current_dir)
 
         diff_res = subprocess.run("git diff --cached --quiet", shell=True, cwd=self.current_dir)
         
