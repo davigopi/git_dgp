@@ -18,7 +18,7 @@ echo  Nome do executavel: %PROG_NAME%.exe
 echo  Script principal:   %MAIN_SCRIPT%
 echo ==========================================
 echo.
-set /p resp=Deseja continuar com esse arquivo? [S / n / x]: 
+set /p resp=Deseja continuar com esse arquivo? [S / n / X (Sair)]: 
 
 if /i "%resp%"=="x" (
     echo Operacao cancelada pelo usuario.
