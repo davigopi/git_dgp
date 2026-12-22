@@ -624,8 +624,11 @@ class GitDgpWindow(QMainWindow):
             if res.returncode == 0:
                 cli_created = True
                 self.log_output(f"✅ Repositório '{repo_name}' criado no GitHub via CLI!\n", False)
-        except:
-            pass
+            else:
+                err_msg = res.stderr.strip() or res.stdout.strip()
+                self.log_output(f"⚠️ GitHub CLI (gh) não conseguiu criar o repositório: {err_msg}\n", True)
+        except Exception as e:
+            self.log_output(f"⚠️ GitHub CLI (gh) não está instalado ou falhou: {e}\n", True)
 
         # Criar .gitignore automático se necessário
         self.create_gitignore()
