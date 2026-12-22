@@ -101,6 +101,13 @@ class GitDgpWindow(QMainWindow):
         self.setWindowTitle("Git dgp")
         
         # Carregar ícone da aplicação
+        if sys.platform == "win32":
+            try:
+                import ctypes
+                ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("dgp.git.helper.1.0")
+            except Exception:
+                pass
+
         icon_path = Path("git_dgp.ico")
         if getattr(sys, "frozen", False):
             icon_path = Path(sys._MEIPASS) / "git_dgp.ico"

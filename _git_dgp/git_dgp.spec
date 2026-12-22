@@ -8,6 +8,11 @@ datas = []
 binaries = []
 hiddenimports = ['PySide6.QtCore', 'PySide6.QtGui', 'PySide6.QtWidgets', 'shiboken6']
 
+# Incluir o ícone no pacote
+ico_path = Path(SPECPATH).parent / 'git_dgp.ico'
+if ico_path.exists():
+    datas.append((str(ico_path), '.'))
+
 datas += collect_data_files('PySide6')
 binaries += collect_dynamic_libs('PySide6')
 binaries += collect_dynamic_libs('shiboken6')
