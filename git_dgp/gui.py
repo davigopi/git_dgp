@@ -540,7 +540,18 @@ class GitDgpWindow(QMainWindow):
         except:
             branch = "main"
 
-        cmd = f'git add . && git commit -m "{msg}" && git pull --rebase origin {branch} && git push origin {branch}'
+        # Adicionar arquivos e verificar se há mudanças para comitar
+        subprocess.run("git add .", shell=True, cwd=self.current_dir)
+        diff_res = subprocess.run("git diff --cached --quiet", shell=True, cwd=self.current_dir)
+
+        cmds = []
+        if diff_res.returncode != 0:
+            cmds.append(f'git commit -m "{msg}"')
+        
+        cmds.append(f'git pull --rebase origin {branch}')
+        cmds.append(f'git push origin {branch}')
+
+        cmd = " && ".join(cmds)
         self.run_git_cmd(cmd)
 
     def action_force_push(self):
