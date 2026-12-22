@@ -618,6 +618,7 @@ class GitDgpWindow(QMainWindow):
 
         # Tentar criar via GitHub CLI (gh)
         cli_created = False
+        gh_error_msg = ""
         try:
             visibility = "--private" if is_private else "--public"
             res = subprocess.run(f"gh repo create {repo_name} {visibility} --source=. --remote=origin", shell=True, capture_output=True, text=True, cwd=self.current_dir)
@@ -626,22 +627,44 @@ class GitDgpWindow(QMainWindow):
                 self.log_output(f"✅ Repositório '{repo_name}' criado no GitHub via CLI!\n", False)
             else:
                 err_msg = res.stderr.strip() or res.stdout.strip()
-                self.log_output(f"⚠️ GitHub CLI (gh) não conseguiu criar o repositório: {err_msg}\n", True)
+                gh_error_msg = err_msg
+                if "already exists" in err_msg.lower():
+                    cli_created = True
+                    self.log_output(f"ℹ️ O repositório '{repo_name}' já existe no GitHub. Usando o repositório existente.\n", False)
+                else:
+                    self.log_output(f"⚠️ GitHub CLI (gh) não conseguiu criar o repositório: {err_msg}\n", True)
         except Exception as e:
+            gh_error_msg = str(e)
             self.log_output(f"⚠️ GitHub CLI (gh) não está instalado ou falhou: {e}\n", True)
 
         if not cli_created:
-            QMessageBox.warning(
-                self,
-                "GitHub CLI (gh) Necessário",
-                "O repositório não pôde ser criado no GitHub porque o GitHub CLI ('gh') não está instalado ou autenticado.\n\n"
-                "Como instalar:\n"
-                "1. Abra o PowerShell.\n"
-                "2. Digite: winget install GitHub.cli\n"
-                "3. Após instalar, execute: gh auth login\n\n"
-                "Alternativa sem instalar:\n"
-                "Crie o repositório manualmente em https://github.com/new e clique em 'Enviar Seguro'."
-            )
+            gh_ok = True
+            try:
+                test_res = subprocess.run("gh --version", shell=True, capture_output=True, text=True)
+                if test_res.returncode != 0:
+                    gh_ok = False
+            except:
+                gh_ok = False
+
+            if not gh_ok:
+                QMessageBox.warning(
+                    self,
+                    "GitHub CLI (gh) Necessário",
+                    "O repositório não pôde ser criado no GitHub porque o GitHub CLI ('gh') não está instalado ou autenticado.\n\n"
+                    "Como instalar:\n"
+                    "1. Abra o PowerShell.\n"
+                    "2. Digite: winget install GitHub.cli\n"
+                    "3. Após instalar, execute: gh auth login\n\n"
+                    "Alternativa sem instalar:\n"
+                    "Crie o repositório manualmente em https://github.com/new e clique em 'Enviar Seguro'."
+                )
+            else:
+                QMessageBox.warning(
+                    self,
+                    "Erro ao criar repositório",
+                    f"Não foi possível criar o repositório no GitHub:\n{gh_error_msg}\n\n"
+                    "Dica: Se o repositório já existir, verifique o nome ou crie-o manualmente em https://github.com/new."
+                )
             return
 
         # Criar .gitignore automático se necessário
