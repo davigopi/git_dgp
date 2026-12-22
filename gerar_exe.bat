@@ -4,14 +4,13 @@ chcp 65001 >nul
 :: 1. Nome do executavel baseado no nome da pasta atual
 for %%I in (.) do set PROG_NAME=%%~nxI
 
-:: 2. Detectar script principal
+:: 2. Detectar script principal terminado em _dgp.py
 set MAIN_SCRIPT=
-if exist "launcher.py" set MAIN_SCRIPT=launcher.py
-if "%MAIN_SCRIPT%"=="" if exist "git_dgp\gui.py" set MAIN_SCRIPT=git_dgp\gui.py
-if "%MAIN_SCRIPT%"=="" for %%f in (*_dgp.py) do set MAIN_SCRIPT=%%f
+for %%f in (*_dgp.py) do set MAIN_SCRIPT=%%f
+if "%MAIN_SCRIPT%"=="" for /r %%f in (*_dgp.py) do set MAIN_SCRIPT=%%f
 
 if "%MAIN_SCRIPT%"=="" (
-    echo [ERRO] Nenhum script principal encontrado!
+    echo [ERRO] Nenhum script principal terminado em _dgp.py foi encontrado!
     pause
     exit /b
 )
