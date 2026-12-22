@@ -13,14 +13,20 @@ echo [2/3] Compilando executavel com PyInstaller...
 python -m PyInstaller _git_dgp/git_dgp.spec
 
 echo [3/3] Copiando executavel para a raiz...
-if exist "dist\git_dgp.exe" (
-    copy /Y "dist\git_dgp.exe" "git_dgp.exe"
-    echo.
-    echo ==========================================
-    echo ✅ EXECUTAVEL GERADO COM SUCESSO: git_dgp.exe
-    echo ==========================================
-) else (
-    echo.
-    echo ❌ ERRO: O executavel nao foi encontrado em dist\
-)
+if exist "dist\git_dgp.exe" goto success
+goto error
+
+:success
+copy /Y "dist\git_dgp.exe" "git_dgp.exe"
+echo.
+echo ==========================================
+echo SUCESSO: EXECUTAVEL GERADO: git_dgp.exe
+echo ==========================================
+goto end
+
+:error
+echo.
+echo ERRO: O executavel nao foi encontrado em dist\
+
+:end
 pause
