@@ -14,7 +14,7 @@ Crie uma pasta com o nome git_dgp e coloque os arquivos dentro dela:
 ```
 git_dgp/
     ├── git_dgp.py
-    ├── gerar_exe_py_dgp.bat
+    ├── gerar_exe_py_dgp.py
     ├── git_dgp.spec
     ├── git_dgp.ico
     ├── git_dgp/
@@ -56,7 +56,7 @@ git pull origin main
 ### C) GERAR EXECUTÁVEL (.EXE) AUTOMATICAMENTE
 Basta executar o script batch na raiz do projeto:
 ```cmd
-gerar_exe_py_dgp.bat
+gerar_exe_py_dgp.py
 ```
 O script irá verificar o Python, instalar dependências, compilar o executável com PyInstaller utilizando o `git_dgp.spec` e limpar os arquivos temporários, gerando o `git_dgp.exe` pronto na raiz.
 
@@ -64,7 +64,7 @@ O script irá verificar o Python, instalar dependências, compilar o executável
 ## 4. COMO USAR NOS SEUS PROJETOS
 ---------------------------------------------------------
 - Via Executável (`git_dgp.exe`):
-  Dê dois cliques no executável gerado por `gerar_exe_py_dgp.bat` para abrir a interface gráfica de gerenciamento Git.
+  Dê dois cliques no executável gerado por `gerar_exe_py_dgp.py` para abrir a interface gráfica de gerenciamento Git.
 - Via terminal (em qualquer pasta de projeto):
   Basta abrir o terminal na pasta desejada e digitar:
 ```bash
@@ -89,7 +89,7 @@ A complexidade e a repetição de comandos manuais no terminal do Git (add, comm
 - [x] Sincronização segura (Add + Commit com data/hora + Pull Rebase + Push).
 - [x] Gestão visual de arquivos e pastas para o `.gitignore`.
 - [x] Utilitários de histórico, status, logs, branches e reset.
-- [x] Gerador automático de executável (`gerar_exe_py_dgp.bat`).
+- [x] Gerador automático de executável (`gerar_exe_py_dgp.py`).
 
 
 ---------------------------------------------------------
@@ -132,7 +132,7 @@ class CustomGitWorker(QThread):
 git clone https://github.com/davigopi/git_dgp.git .
 
 # Gerar o executável automaticamente
-gerar_exe_py_dgp.bat
+gerar_exe_py_dgp.py
 
 # Atualizar repositório existente
 git pull origin main
