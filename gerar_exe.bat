@@ -9,12 +9,8 @@ set MAIN_SCRIPT=
 for %%f in (*_dgp.py) do set MAIN_SCRIPT=%%f
 if "%MAIN_SCRIPT%"=="" for /r %%f in (*_dgp.py) do set MAIN_SCRIPT=%%f
 
-if "%MAIN_SCRIPT%"=="" (
-    set MAIN_SCRIPT=main.py
-)
+if "%MAIN_SCRIPT%"=="" set MAIN_SCRIPT=main.py
 
-:prompt
-cls
 echo ==========================================
 echo    GERADOR AUTOMATICO: %PROG_NAME%.exe
 echo ==========================================
@@ -22,21 +18,14 @@ echo  Nome do executavel: %PROG_NAME%.exe
 echo  Script principal:   %MAIN_SCRIPT%
 echo ==========================================
 echo.
-echo Deseja continuar ou alterar o script?
-echo [1] Continuar e gerar o executavel
-echo [2] Digitar outro nome de script
-echo [3] Cancelar / Sair
-echo.
-set /p opt=Escolha uma opcao (1-3) [1]: 
+set /p resp=Deseja continuar com esse arquivo? [S / n / x]: 
 
-if "%opt%"=="2" (
-    set /p MAIN_SCRIPT=Digite o novo nome do script principal: 
-    goto prompt
-)
-if "%opt%"=="3" (
+if /i "%resp%"=="x" (
     echo Operacao cancelada pelo usuario.
-    pause
     exit /b
+)
+if /i "%resp%"=="n" (
+    set /p MAIN_SCRIPT=Digite o novo nome do script principal: 
 )
 
 :: 3. Detectar icone
