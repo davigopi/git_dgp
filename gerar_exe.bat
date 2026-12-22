@@ -29,4 +29,3 @@ echo.
 echo ERRO: O executavel nao foi encontrado em dist\
 
 :end
-pause
