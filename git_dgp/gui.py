@@ -268,23 +268,23 @@ class GitDgpWindow(QMainWindow):
         btn_create_repo.clicked.connect(self.action_create_new_repo)
         act_grid.addWidget(btn_create_repo, 0, 0)
 
-        btn_clone = QPushButton("📥 Clonar Repositório")
-        btn_clone.clicked.connect(self.action_clone)
-        act_grid.addWidget(btn_clone, 0, 1)
-
         btn_safe_push = QPushButton("🚀 Enviar Seguro (Push)")
         btn_safe_push.setObjectName("btn_primary")
         btn_safe_push.clicked.connect(self.action_safe_push)
-        act_grid.addWidget(btn_safe_push, 0, 2)
+        act_grid.addWidget(btn_safe_push, 0, 1)
 
         btn_force_push = QPushButton("⚠️ Enviar Forçado")
         btn_force_push.setObjectName("btn_danger")
         btn_force_push.clicked.connect(self.action_force_push)
-        act_grid.addWidget(btn_force_push, 1, 0)
+        act_grid.addWidget(btn_force_push, 0, 2)
 
         btn_update_git = QPushButton("⬇️ Atualizar do GitHub")
         btn_update_git.clicked.connect(self.action_update_github)
-        act_grid.addWidget(btn_update_git, 1, 1)
+        act_grid.addWidget(btn_update_git, 1, 0)
+
+        btn_clone = QPushButton("📥 Clonar Repositório")
+        btn_clone.clicked.connect(self.action_clone)
+        act_grid.addWidget(btn_clone, 1, 1)
 
         btn_new_branch = QPushButton("➕ Criar / Mudar Branch")
         btn_new_branch.clicked.connect(self.action_new_branch)
