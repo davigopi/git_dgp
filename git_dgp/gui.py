@@ -630,6 +630,20 @@ class GitDgpWindow(QMainWindow):
         except Exception as e:
             self.log_output(f"⚠️ GitHub CLI (gh) não está instalado ou falhou: {e}\n", True)
 
+        if not cli_created:
+            QMessageBox.warning(
+                self,
+                "GitHub CLI (gh) Necessário",
+                "O repositório não pôde ser criado no GitHub porque o GitHub CLI ('gh') não está instalado ou autenticado.\n\n"
+                "Como instalar:\n"
+                "1. Abra o PowerShell.\n"
+                "2. Digite: winget install GitHub.cli\n"
+                "3. Após instalar, execute: gh auth login\n\n"
+                "Alternativa sem instalar:\n"
+                "Crie o repositório manualmente em https://github.com/new e clique em 'Enviar Seguro'."
+            )
+            return
+
         # Criar .gitignore automático se necessário
         self.create_gitignore()
 
