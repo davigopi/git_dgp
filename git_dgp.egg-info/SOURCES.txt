@@ -1,0 +1,12 @@
+LICENSE
+README.md
+pyproject.toml
+git_dgp/__init__.py
+git_dgp/__main__.py
+git_dgp/gui.py
+git_dgp.egg-info/PKG-INFO
+git_dgp.egg-info/SOURCES.txt
+git_dgp.egg-info/dependency_links.txt
+git_dgp.egg-info/entry_points.txt
+git_dgp.egg-info/requires.txt
+git_dgp.egg-info/top_level.txt

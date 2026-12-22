@@ -1,0 +1,2 @@
+[console_scripts]
+git_dgp = git_dgp.gui:main

@@ -14,7 +14,11 @@ TUTORIAL: CRIAR E CENTRALIZAR A BIBLIOTECA E INTERFACE GRÁFICA GIT_DGP (PYSIDE6
 Crie uma pasta com o nome git_dgp e coloque os arquivos dentro dela:
 ```
 git_dgp/
-    ├── git_dgp.py
+    ├── git_dgp.exe
+    ├── git_dgp/
+    │   ├── __init__.py
+    │   ├── __main__.py
+    │   └── gui.py
     ├── git_dgp_old.py
     ├── pyproject.toml
     ├── README.md
@@ -35,7 +39,7 @@ URL do repositório: https://github.com/davigopi/git_dgp
 ## 3. INSTALAR E ATUALIZAÇÕES
 ---------------------------------------------------------
 
-Abra o terminal do seu computador, ative o ambiente virtual e, no diretório do repositório git_dgp, execute
+Abra o terminal do seu computador e execute:
 
 ### A) INSTALAR A FERRAMENTA NO COMPUTADOR
 ```bash
@@ -43,43 +47,50 @@ pip install git+https://github.com/davigopi/git_dgp.git
 ```
 
 ### B) ATUALIZAR A FERRAMENTA NO FUTURO
-
-Atualizar dependências e versão em pyproject.toml:
 ```bash
-pip install --upgrade git+https://github.com/davigopi/git_dgp.git
+pip install --upgrade --no-cache-dir git+https://github.com/davigopi/git_dgp.git
 ```
 Força a reinstalação:
 ```bash
 pip install --force-reinstall git+https://github.com/davigopi/git_dgp.git
 ```
-```bash
-pip install --upgrade --no-cache-dir git+https://github.com/davigopi/git_dgp.git
-```
 
-### C) INSTALAR REQUIREMENTS (PySide6)
-
-```bash
-pip install PySide6
-```
+### C) GERAR EXECUTÁVEIS (.EXE / .BIN) VIA PYINSTALLER
+- **Windows (`git_dgp.exe`):**
+  ```bash
+  pyinstaller --name="git_dgp" --onefile --noupx --noconsole --clean \
+       --distpath="_git_dgp/dist" --workpath="_git_dgp/build" --specpath="_git_dgp" git_dgp/gui.py
+  ```
+- **Linux Ubuntu / WSL (`git_dgp.bin`):**
+  ```bash
+  pyinstaller --name="git_dgp.bin" --onefile --noconsole \
+       --distpath="_git_dgp/dist_linux" --workpath="_git_dgp/build_linux" --specpath="_git_dgp" git_dgp/gui.py
+  ```
 ---------------------------------------------------------
 
 ## 4. COMO USAR NOS SEUS PROJETOS
 ---------------------------------------------------------
-- Via Interface Gráfica (PySide6):
-  Basta abrir o terminal na pasta desejada e iniciar o assistente gráfico:
+- Via Comando Global:
 ```bash
-python git_dgp.py
+git_dgp
 ```
+- Via Módulo Python (em qualquer pasta):
+```bash
+python -m git_dgp
+```
+- Via Executável Direto (`git_dgp.exe` ou `git_dgp.bin`):
+  Basta dar dois cliques ou chamar o executável gerado na pasta do projeto.
+
 A interface gráfica permite:
 - Selecionar a pasta de trabalho interativamente.
 - Clonar repositórios existentes.
-- Fazer Envio Seguro (Pull + Add + Commit Automático com Data/Hora + Push).
+- Fazer Envio Seguro (Pull + Add + Commit Automático com Usuário + Data/Hora + Push).
 - Fazer Envio Forçado (`--force`).
 - Atualizar do GitHub (Stash, Commit local ou Hard Reset).
 - Criar novos repositórios locais e remotos no GitHub (com `.gitignore` automático).
 - Utilitários Git completos (Status, Logs, Reflog, Branches, Remotes, Reset, Remoção de arquivos cacheados e Limpeza de histórico).
 - Configurações globais de usuário e e-mail do Git.
-- Console integrado com logs de execução em tempo real.
+- Console integrado com logs de execução em tempo real e notificações de sucesso/falha.
 
 ---------------------------------------------------------
 ## 5. EXEMPLOS DE CÓDIGO DE COMO UTILIZAR
@@ -87,20 +98,18 @@ A interface gráfica permite:
 
 ### A) Execução da Interface Gráfica (PySide6)
 ```bash
-# Executa a aplicação gráfica principal do Git DGP
-python git_dgp.py
+# Executa a aplicação gráfica de qualquer diretório
+git_dgp
 ```
 
 ### B) Versão Anterior (CLI / Script Python Antigo)
 ```python
 # Referência ao script CLI original (mantido em git_dgp_old.py)
-# Executado anteriormente via terminal interativo em modo texto
 python git_dgp_old.py
 ```
 
 ### C) Exemplo de Verificação de Ambiente via Python
 ```python
-# Verificação simples do Git instalado no sistema
 import subprocess
 
 try:
@@ -116,29 +125,20 @@ except Exception as e:
 ---------------------------------------------------------
 ## 1. INSTALAR A FERRAMENTA NO COMPUTADOR
 ---------------------------------------------------------
-Abra qualquer terminal no seu computador e execute:
 ```
 pip install git+https://github.com/davigopi/git_dgp.git
 ```
 ---------------------------------------------------------
 ## 2. ATUALIZAR A FERRAMENTA NO FUTURO
 ---------------------------------------------------------
-Sempre que fizer uma melhoria no script, suba as alterações para o
-GitHub e execute o comando abaixo no terminal para atualizar:
 ```
-pip install --force-reinstall git+https://github.com/davigopi/git_dgp.git
-
-```
-```
-
-pip install --upgrade --no-cache-dir git+https://github.com/davigopi/git_dgp.git
-
+pip install --force-reinstall --no-cache-dir git+https://github.com/davigopi/git_dgp.git
 ```
 ---------------------------------------------------------
 ## 3. EXECUTAR COMANDO NO PROJETO
 ---------------------------------------------------------
 ```
-python git_dgp.py
+git_dgp
 ```
 
 ---------------------------------------------------------
@@ -151,7 +151,7 @@ OBS:
 Este arquivo segue a ordem correta de execução.
 Comandos substituídos estão comentados apenas para referência.
 ```
-instalar git: https://git-scm.com/install/windows?utm_source=copilot.com
+instalar git: https://git-scm.com/install/windows
 ```
 
 ---------------------------------------------------------
@@ -293,7 +293,6 @@ git push --set-upstream origin main
 ➔  Envia commits futuros
 ```
 git push
-
 ```
 
 ---------------------------------------------------------

@@ -14,13 +14,46 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
+# Fix Windows DLL load issues for PySide6
+if sys.platform == "win32":
+    if getattr(sys, "frozen", False):
+        base_path = Path(sys._MEIPASS)
+        if hasattr(os, "add_dll_directory"):
+            try:
+                os.add_dll_directory(str(base_path))
+                os.add_dll_directory(str(base_path / "PySide6"))
+                os.add_dll_directory(str(base_path / "shiboken6"))
+            except Exception:
+                pass
+    else:
+        import site
+        search_paths = list(site.getsitepackages())
+        user_site = site.getusersitepackages()
+        if user_site:
+            search_paths.append(user_site)
+        
+        for sp in search_paths:
+            base_path = Path(sp)
+            candidates = [
+                base_path / "PySide6",
+                base_path / "shiboken6",
+                base_path / "Lib" / "site-packages" / "PySide6",
+                base_path / "Lib" / "site-packages" / "shiboken6"
+            ]
+            for cand in candidates:
+                if cand.exists() and hasattr(os, "add_dll_directory"):
+                    try:
+                        os.add_dll_directory(str(cand))
+                    except Exception:
+                        pass
+
 from PySide6.QtCore import Qt, QThread, Signal, Slot
 from PySide6.QtGui import QFont, QIcon, QTextCursor, QColor
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QTabWidget, QPushButton, QLabel, QLineEdit, QTextEdit, QComboBox,
     QCheckBox, QMessageBox, QFileDialog, QInputDialog, QGroupBox,
-    QGridLayout, QSplitter
+    QGridLayout, QSplitter, QListWidget, QListWidgetItem
 )
 
 
@@ -65,7 +98,17 @@ class GitWorker(QThread):
 class GitDgpWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Git DGP - Assistente Profissional Git & GitHub (PySide6)")
+        self.setWindowTitle("Git dgp")
+        
+        # Carregar ícone da aplicação
+        icon_path = Path("git_dgp.ico")
+        if getattr(sys, "frozen", False):
+            icon_path = Path(sys._MEIPASS) / "git_dgp.ico"
+        if not icon_path.exists():
+            icon_path = Path(__file__).resolve().parent.parent / "git_dgp.ico"
+        if icon_path.exists():
+            self.setWindowIcon(QIcon(str(icon_path)))
+
         self.resize(1000, 750)
         self.current_dir = os.getcwd()
         self.github_user = self.get_git_config("user.name") or ""
@@ -119,7 +162,8 @@ class GitDgpWindow(QMainWindow):
                 color: #cdd6f4;
                 border: none;
                 border-radius: 6px;
-                padding: 8px 14px;
+                padding: 6px 10px;
+                font-size: 12px;
                 font-weight: bold;
             }
             QPushButton:hover {
@@ -198,107 +242,106 @@ class GitDgpWindow(QMainWindow):
         tabs_widget = QTabWidget()
         splitter.addWidget(tabs_widget)
 
-        # Aba 1: Operações (Existente & Novo)
+        # Aba 1: Operações Git
         tab_ops = QWidget()
         ops_layout = QVBoxLayout(tab_ops)
         
-        # Sub-grupo: Repositório Existente
-        grp_existing = QGroupBox("Repositório Existente")
-        existing_layout = QGridLayout(grp_existing)
+        # Grupo 1: Configuração do Repositório
+        grp_repo = QGroupBox("📌 Repositório Alvo")
+        repo_grid = QGridLayout(grp_repo)
 
-        existing_layout.addWidget(QLabel("Nome do Repositório / URL:"), 0, 0)
+        repo_grid.addWidget(QLabel("Nome do Repositório / URL:"), 0, 0)
         self.txt_repo_name = QLineEdit(Path(self.current_dir).name)
         self.txt_repo_name.setPlaceholderText("ex: meu-projeto ou URL completa")
-        existing_layout.addWidget(self.txt_repo_name, 0, 1)
-
-        btn_clone = QPushButton("Clonar Repositório")
-        btn_clone.clicked.connect(self.action_clone)
-        existing_layout.addWidget(btn_clone, 0, 2)
-
-        btn_safe_push = QPushButton("🚀 Enviar Seguro (Pull + Add + Commit + Push)")
-        btn_safe_push.setObjectName("btn_primary")
-        btn_safe_push.clicked.connect(self.action_safe_push)
-        existing_layout.addWidget(btn_safe_push, 1, 0, 1, 2)
-
-        btn_force_push = QPushButton("⚠️ Enviar Forçado (--force)")
-        btn_force_push.setObjectName("btn_danger")
-        btn_force_push.clicked.connect(self.action_force_push)
-        existing_layout.addWidget(btn_force_push, 1, 2)
-
-        btn_update_git = QPushButton("⬇️ Atualizar do GitHub (Pull Avançado)")
-        btn_update_git.clicked.connect(self.action_update_github)
-        existing_layout.addWidget(btn_update_git, 2, 0, 1, 3)
-
-        ops_layout.addWidget(grp_existing)
-
-        # Sub-grupo: Criar Novo Repositório
-        grp_new = QGroupBox("Criar Novo Repositório")
-        new_layout = QGridLayout(grp_new)
-
-        new_layout.addWidget(QLabel("Nome do Novo Repositório:"), 0, 0)
-        self.txt_new_repo = QLineEdit(Path(self.current_dir).name)
-        self.txt_new_repo.setPlaceholderText("Deixe em branco para usar o nome da pasta")
-        new_layout.addWidget(self.txt_new_repo, 0, 1)
+        repo_grid.addWidget(self.txt_repo_name, 0, 1)
 
         self.chk_private = QCheckBox("Repositório Privado")
-        new_layout.addWidget(self.chk_private, 0, 2)
+        repo_grid.addWidget(self.chk_private, 0, 2)
+        ops_layout.addWidget(grp_repo)
 
-        btn_create_repo = QPushButton("✨ Criar Repositório e Fazer Primeiro Push")
+        # Grupo 2: Ações Principais
+        grp_actions = QGroupBox("⚡ Operações Principais")
+        act_grid = QGridLayout(grp_actions)
+
+        btn_create_repo = QPushButton("✨ Criar no GitHub & Push")
         btn_create_repo.setObjectName("btn_primary")
         btn_create_repo.clicked.connect(self.action_create_new_repo)
-        new_layout.addWidget(btn_create_repo, 1, 0, 1, 3)
+        act_grid.addWidget(btn_create_repo, 0, 0)
 
-        ops_layout.addWidget(grp_new)
-        ops_layout.addStretch()
-        tabs_widget.addTab(tab_ops, "📁 Operações Git")
+        btn_clone = QPushButton("📥 Clonar Repositório")
+        btn_clone.clicked.connect(self.action_clone)
+        act_grid.addWidget(btn_clone, 0, 1)
 
-        # Aba 2: Utilitários
-        tab_utils = QWidget()
-        utils_layout = QGridLayout(tab_utils)
+        btn_safe_push = QPushButton("🚀 Enviar Seguro (Push)")
+        btn_safe_push.setObjectName("btn_primary")
+        btn_safe_push.clicked.connect(self.action_safe_push)
+        act_grid.addWidget(btn_safe_push, 0, 2)
 
-        btn_status = QPushButton("📊 Status Atual (git status)")
-        btn_status.clicked.connect(lambda: self.run_git_cmd("git status"))
-        utils_layout.addWidget(btn_status, 0, 0)
+        btn_force_push = QPushButton("⚠️ Enviar Forçado")
+        btn_force_push.setObjectName("btn_danger")
+        btn_force_push.clicked.connect(self.action_force_push)
+        act_grid.addWidget(btn_force_push, 1, 0)
 
-        btn_log_line = QPushButton("📜 Histórico Resumido (git log --oneline)")
-        btn_log_line.clicked.connect(lambda: self.run_git_cmd("git --no-pager log --oneline -n 10"))
-        utils_layout.addWidget(btn_log_line, 0, 1)
-
-        btn_log_full = QPushButton("📖 Histórico Completo (git log)")
-        btn_log_full.clicked.connect(lambda: self.run_git_cmd("git --no-pager log -n 5"))
-        utils_layout.addWidget(btn_log_full, 0, 2)
-
-        btn_reflog = QPushButton("🔍 Histórico Detalhado (git reflog)")
-        btn_reflog.clicked.connect(lambda: self.run_git_cmd("git --no-pager reflog -n 10"))
-        utils_layout.addWidget(btn_reflog, 1, 0)
-
-        btn_branch = QPushButton("🌿 Listar Branches (git branch)")
-        btn_branch.clicked.connect(lambda: self.run_git_cmd("git branch"))
-        utils_layout.addWidget(btn_branch, 1, 1)
-
-        btn_remote = QPushButton("🌐 Repositórios Remotos (git remote -v)")
-        btn_remote.clicked.connect(lambda: self.run_git_cmd("git remote -v"))
-        utils_layout.addWidget(btn_remote, 1, 2)
+        btn_update_git = QPushButton("⬇️ Atualizar do GitHub")
+        btn_update_git.clicked.connect(self.action_update_github)
+        act_grid.addWidget(btn_update_git, 1, 1)
 
         btn_new_branch = QPushButton("➕ Criar / Mudar Branch")
         btn_new_branch.clicked.connect(self.action_new_branch)
-        utils_layout.addWidget(btn_new_branch, 2, 0)
+        act_grid.addWidget(btn_new_branch, 1, 2)
 
-        btn_reset = QPushButton("⏪ Desfazer / Resetar (git reset)")
+        ops_layout.addWidget(grp_actions)
+        ops_layout.addStretch()
+        tabs_widget.addTab(tab_ops, "🚀 Operações Git")
+
+        # Aba 2: Utilitários Git
+        tab_utils = QWidget()
+        utils_layout = QVBoxLayout(tab_utils)
+
+        grp_utils = QGroupBox("🔍 Ferramentas & Consultas Git")
+        utils_grid = QGridLayout(grp_utils)
+
+        btn_status = QPushButton("📊 Status Atual")
+        btn_status.clicked.connect(lambda: self.run_git_cmd("git status"))
+        utils_grid.addWidget(btn_status, 0, 0)
+
+        btn_log_line = QPushButton("📜 Hist. Resumido")
+        btn_log_line.clicked.connect(lambda: self.run_git_cmd("git --no-pager log --oneline -n 10"))
+        utils_grid.addWidget(btn_log_line, 0, 1)
+
+        btn_log_full = QPushButton("📖 Hist. Completo")
+        btn_log_full.clicked.connect(lambda: self.run_git_cmd("git --no-pager log -n 5"))
+        utils_grid.addWidget(btn_log_full, 0, 2)
+
+        btn_reflog = QPushButton("🔍 Hist. Reflog")
+        btn_reflog.clicked.connect(lambda: self.run_git_cmd("git --no-pager reflog -n 10"))
+        utils_grid.addWidget(btn_reflog, 1, 0)
+
+        btn_branch = QPushButton("🌿 Listar Branches")
+        btn_branch.clicked.connect(lambda: self.run_git_cmd("git branch"))
+        utils_grid.addWidget(btn_branch, 1, 1)
+
+        btn_remote = QPushButton("🌐 Repos Remotos")
+        btn_remote.clicked.connect(lambda: self.run_git_cmd("git remote -v"))
+        utils_grid.addWidget(btn_remote, 1, 2)
+
+        btn_reset = QPushButton("⏪ Desfazer / Reset")
+        btn_reset.setObjectName("btn_danger")
         btn_reset.clicked.connect(self.action_reset_menu)
-        utils_layout.addWidget(btn_reset, 2, 1)
+        utils_grid.addWidget(btn_reset, 2, 0)
 
-        btn_cached = QPushButton("🗑️ Remover do Git (Mantendo no PC)")
+        btn_cached = QPushButton("🗑️ Remover Cache")
         btn_cached.clicked.connect(self.action_remove_cached)
-        utils_layout.addWidget(btn_cached, 2, 2)
+        utils_grid.addWidget(btn_cached, 2, 1)
 
-        btn_clear_history = QPushButton("⚠️ Zerar Histórico Remoto (Orphan Branch)")
+        btn_clear_history = QPushButton("⚠️ Zerar Histórico")
         btn_clear_history.setObjectName("btn_danger")
         btn_clear_history.clicked.connect(self.action_clear_remote_history)
-        utils_layout.addWidget(btn_clear_history, 3, 0, 1, 3)
+        utils_grid.addWidget(btn_clear_history, 2, 2)
 
-        utils_layout.setRowStretch(4, 1)
-        tabs_widget.addTab(tab_utils, "🛠️ Utilitários Git")
+        utils_layout.addWidget(grp_utils)
+        utils_layout.addStretch()
+        tabs_widget.addTab(tab_utils, "📊 Utilitários Git")
 
         # Aba 3: Configurações
         tab_config = QWidget()
@@ -323,6 +366,35 @@ class GitDgpWindow(QMainWindow):
         config_layout.addWidget(grp_config)
         config_layout.addStretch()
         tabs_widget.addTab(tab_config, "⚙️ Configurações")
+
+        # Aba 4: Gerenciamento de Arquivos e .gitignore
+        tab_files = QWidget()
+        files_layout = QVBoxLayout(tab_files)
+
+        grp_files = QGroupBox("📁 Seleção de Arquivos e Pastas para o .gitignore")
+        files_grid = QVBoxLayout(grp_files)
+
+        files_grid.addWidget(QLabel("Marque os arquivos/pastas que **NÃO** serão enviados ao Git (adicionar ao .gitignore):"))
+
+        self.file_list_widget = QListWidget()
+        files_grid.addWidget(self.file_list_widget)
+
+        btn_layout_files = QHBoxLayout()
+        btn_refresh_files = QPushButton("🔄 Atualizar Lista")
+        btn_refresh_files.clicked.connect(self.load_project_files)
+        btn_update_gitignore_sel = QPushButton("📄 Atualizar .gitignore com Marcados")
+        btn_update_gitignore_sel.setObjectName("btn_primary")
+        btn_update_gitignore_sel.clicked.connect(self.save_gitignore_from_selection)
+        
+        btn_layout_files.addWidget(btn_refresh_files)
+        btn_layout_files.addWidget(btn_update_gitignore_sel)
+        files_grid.addLayout(btn_layout_files)
+
+        files_layout.addWidget(grp_files)
+        tabs_widget.addTab(tab_files, "📁 Arquivos & .gitignore")
+
+        # Carregar arquivos iniciais
+        self.load_project_files()
 
         # Console / Terminal de Saída (Inferior)
         console_widget = QWidget()
@@ -402,8 +474,9 @@ class GitDgpWindow(QMainWindow):
             self.lbl_dir.setText(f"📂 Pasta Atual: {self.current_dir}")
             folder_name = Path(self.current_dir).name
             self.txt_repo_name.setText(folder_name)
-            self.txt_new_repo.setText(folder_name)
             self.log_output(f"\n📂 Pasta de trabalho alterada para: {self.current_dir}\n", False)
+            if hasattr(self, "file_list_widget"):
+                self.load_project_files()
 
     def save_git_config(self):
         user = self.txt_git_user.text().strip()
@@ -519,7 +592,7 @@ class GitDgpWindow(QMainWindow):
                 self.run_git_cmd(cmd)
 
     def action_create_new_repo(self):
-        repo_name = self.txt_new_repo.text().strip() or Path(self.current_dir).name
+        repo_name = self.txt_repo_name.text().strip() or Path(self.current_dir).name
         is_private = self.chk_private.isChecked()
         
         if not self.github_user:
@@ -646,6 +719,73 @@ Thumbs.db
         if reply == QMessageBox.Yes:
             cmd = 'git checkout --orphan temp_branch && git add . && git commit -m "Histórico zerado" && git branch -M main && git push origin main --force'
             self.run_git_cmd(cmd)
+
+    def load_project_files(self):
+        self.file_list_widget.clear()
+        if not os.path.exists(self.current_dir):
+            return
+
+        # Ler .gitignore atual para ver o que já está ignorado
+        gitignore_path = Path(self.current_dir) / ".gitignore"
+        ignored_patterns = set()
+        if gitignore_path.exists():
+            for line in gitignore_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+                line = line.strip()
+                if line and not line.startswith("#"):
+                    ignored_patterns.add(line.rstrip("/"))
+
+        # Listar itens na raiz do projeto (pastas e arquivos)
+        try:
+            items = sorted(os.listdir(self.current_dir))
+        except Exception as e:
+            items = []
+
+        for name in items:
+            if name == ".git":
+                continue
+            
+            full_path = Path(self.current_dir) / name
+            is_dir = full_path.is_dir()
+            display_name = f"📁 {name}/" if is_dir else f"📄 {name}"
+            
+            item = QListWidgetItem(display_name)
+            item.setData(Qt.UserRole, name)
+            item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
+            
+            # Verificar se já está ignorado ou se é padrão (venv, node_modules, etc.)
+            should_ignore = name in ignored_patterns or f"{name}/" in ignored_patterns or name in ["venv", ".venv", "venv_linux", "env", "node_modules", "__pycache__", "dist", "build"]
+            
+            if should_ignore:
+                item.setCheckState(Qt.Checked)
+            else:
+                item.setCheckState(Qt.Unchecked)
+                
+            self.file_list_widget.addItem(item)
+
+    def save_gitignore_from_selection(self):
+        gitignore_path = Path(self.current_dir) / ".gitignore"
+        
+        # Coletar itens marcados para ignorar
+        ignored_items = []
+        for i in range(self.file_list_widget.count()):
+            item = self.file_list_widget.item(i)
+            if item.checkState() == Qt.Checked:
+                name = item.data(Qt.UserRole)
+                full_path = Path(self.current_dir) / name
+                if full_path.is_dir():
+                    ignored_items.append(f"{name}/")
+                else:
+                    ignored_items.append(name)
+
+        content = "# Gerenciado automaticamente pelo Git DGP\n" + "\n".join(ignored_items) + "\n"
+        try:
+            gitignore_path.write_text(content, encoding="utf-8")
+            QMessageBox.information(self, "Sucesso", "✅ Arquivo .gitignore atualizado com sucesso com os itens selecionados!")
+            self.log_output("📄 .gitignore atualizado via interface gráfica com base na seleção.\n", False)
+            if hasattr(self, "file_list_widget"):
+                self.load_project_files()
+        except Exception as e:
+            QMessageBox.critical(self, "Erro", f"Falha ao salvar .gitignore: {e}")
 
 
 def main():

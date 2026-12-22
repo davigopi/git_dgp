@@ -10,7 +10,7 @@ dependencies = [
 ]
 
 [project.scripts]
-git_dgp = "git_dgp:main"
+git_dgp = "git_dgp.gui:main"
 
 [tool.setuptools]
-py-modules = ["git_dgp", "__main__"]
+packages = ["git_dgp"]
