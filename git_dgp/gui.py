@@ -632,22 +632,24 @@ class GitDgpWindow(QMainWindow):
 
         repo_url = f"https://github.com/{self.github_user}/{repo_name}.git"
         
-        init_cmds = []
         if not (Path(self.current_dir) / ".git").exists():
-            init_cmds.append("git init")
-        
-        init_cmds.extend([
-            "git add .",
-            f'git commit -m "{self.github_user} Initial"',
-            "git branch -M main"
-        ])
+            subprocess.run("git init", shell=True, cwd=self.current_dir)
+
+        subprocess.run("git add .", shell=True, cwd=self.current_dir)
+        subprocess.run("git branch -M main", shell=True, cwd=self.current_dir)
 
         if not cli_created:
-            init_cmds.append(f"git remote remove origin 2>nul & git remote add origin {repo_url}")
-        
-        init_cmds.append("git push -u origin main")
+            subprocess.run(f"git remote remove origin 2>nul & git remote add origin {repo_url}", shell=True, cwd=self.current_dir)
 
-        full_cmd = " && ".join(init_cmds)
+        diff_res = subprocess.run("git diff --cached --quiet", shell=True, cwd=self.current_dir)
+        
+        cmds = []
+        if diff_res.returncode != 0:
+            cmds.append(f'git commit -m "{self.github_user} Initial"')
+        
+        cmds.append("git push -u origin main")
+
+        full_cmd = " && ".join(cmds)
         self.run_git_cmd(full_cmd)
 
     def create_gitignore(self):
