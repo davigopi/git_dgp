@@ -242,7 +242,7 @@ class GitDgpWindow(QMainWindow):
         tabs_widget = QTabWidget()
         splitter.addWidget(tabs_widget)
 
-        # Aba 1: Operações Git
+        # Aba 1: Operações Git (Unificada)
         tab_ops = QWidget()
         ops_layout = QVBoxLayout(tab_ops)
         
@@ -291,13 +291,8 @@ class GitDgpWindow(QMainWindow):
         act_grid.addWidget(btn_new_branch, 1, 2)
 
         ops_layout.addWidget(grp_actions)
-        ops_layout.addStretch()
-        tabs_widget.addTab(tab_ops, "🚀 Operações Git")
 
-        # Aba 2: Utilitários Git
-        tab_utils = QWidget()
-        utils_layout = QVBoxLayout(tab_utils)
-
+        # Grupo 3: Ferramentas & Consultas Git
         grp_utils = QGroupBox("🔍 Ferramentas & Consultas Git")
         utils_grid = QGridLayout(grp_utils)
 
@@ -339,9 +334,9 @@ class GitDgpWindow(QMainWindow):
         btn_clear_history.clicked.connect(self.action_clear_remote_history)
         utils_grid.addWidget(btn_clear_history, 2, 2)
 
-        utils_layout.addWidget(grp_utils)
-        utils_layout.addStretch()
-        tabs_widget.addTab(tab_utils, "📊 Utilitários Git")
+        ops_layout.addWidget(grp_utils)
+        ops_layout.addStretch()
+        tabs_widget.addTab(tab_ops, "🚀 Operações Git")
 
         # Aba 3: Configurações
         tab_config = QWidget()
