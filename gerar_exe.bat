@@ -1,41 +1,54 @@
 @echo off
 chcp 65001 >nul
-title GERADOR DE EXECUTAVEL - GIT DGP
-color 0A
 
-echo ==========================================
-echo    GERADOR AUTOMATICO DE EXECUTAVEL (.EXE)
-echo ==========================================
-cd /d "%~dp0"
+:: 1. Nome do executavel baseado no nome da pasta atual
+for %%I in (.) do set PROG_NAME=%%~nxI
 
-:: 1. Verificar se o Python esta instalado
-python --version >nul 2>&1
-if %errorlevel% neq 0 (
-    color 0C
-    echo [ERRO] Python nao encontrado! Instale o Python e adicione ao PATH.
+:: 2. Detectar script principal
+set MAIN_SCRIPT=
+if exist "launcher.py" set MAIN_SCRIPT=launcher.py
+if "%MAIN_SCRIPT%"=="" if exist "git_dgp\gui.py" set MAIN_SCRIPT=git_dgp\gui.py
+if "%MAIN_SCRIPT%"=="" for %%f in (*_dgp.py) do set MAIN_SCRIPT=%%f
+
+if "%MAIN_SCRIPT%"=="" (
+    echo [ERRO] Nenhum script principal encontrado!
     pause
     exit /b
 )
 
-echo [1/4] Verificando e instalando ferramentas (pip / PyInstaller / PySide6)...
+:: 3. Detectar icone
+set ICON_PARAM=
+for %%i in (*.ico) do set ICON_PARAM=--icon=%%i
+
+echo ==========================================
+echo    GERADOR AUTOMATICO: %PROG_NAME%.exe
+echo    Origem: %MAIN_SCRIPT%
+echo ==========================================
+cd /d "%~dp0"
+
+echo [1/4] Verificando Python e ferramentas...
+python --version >nul 2>&1
+if %errorlevel% neq 0 (
+    echo [ERRO] Python nao encontrado!
+    pause
+    exit /b
+)
 python -m pip install --upgrade pip >nul 2>&1
 python -m pip install pyinstaller PySide6 >nul 2>&1
 
-:: 2. Verificar dependencias adicionais (se houver requirements.txt)
 if exist "requirements.txt" (
-    echo [2/4] Instalando dependencias do requirements.txt...
-    python -m pip install -r requirements.txt
+    echo [2/4] Instalando dependencias...
+    python -m pip install -r requirements.txt >nul 2>&1
 ) else (
-    echo [2/4] Nenhum requirements.txt encontrado. Pulando instalacao extra.
+    echo [2/4] Sem requirements.txt. Pulando...
 )
 
-echo [3/4] Compilando o executavel com PyInstaller...
-python -m PyInstaller --name="git_dgp" --onefile --noconsole --clean --icon="git_dgp.ico" git_dgp/gui.py
+echo [3/4] Compilando executavel...
+python -m PyInstaller --name="%PROG_NAME%" --onefile --noconsole --clean %ICON_PARAM% "%MAIN_SCRIPT%"
 
-echo [4/4] Finalizando e limpando arquivos temporarios...
-if exist "dist\git_dgp.exe" (
-    copy /Y "dist\git_dgp.exe" "git_dgp.exe" >nul
-    echo Removendo pastas temporarias de compilacao...
+echo [4/4] Limpando arquivos temporarios...
+if exist "dist\%PROG_NAME%.exe" (
+    copy /Y "dist\%PROG_NAME%.exe" "%PROG_NAME%.exe" >nul
     rmdir /s /q _git_dgp >nul 2>&1
     rmdir /s /q build >nul 2>&1
     rmdir /s /q dist >nul 2>&1
@@ -43,12 +56,11 @@ if exist "dist\git_dgp.exe" (
     
     echo.
     echo ==========================================
-    echo SUCESSO! Executavel gerado na raiz: git_dgp.exe
+    echo SUCESSO! Executavel gerado: %PROG_NAME%.exe
     echo ==========================================
 ) else (
-    color 0C
     echo.
-    echo [ERRO] Falha ao gerar o executavel em dist\
+    echo [ERRO] Falha ao gerar o executavel!
 )
 
 pause
