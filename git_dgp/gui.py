@@ -305,34 +305,34 @@ class GitDgpWindow(QMainWindow):
         btn_status.clicked.connect(lambda: self.run_git_cmd("git status"))
         utils_grid.addWidget(btn_status, 0, 0)
 
-        btn_log_line = QPushButton("📜 Hist. Resumido\n(git log --oneline)")
-        btn_log_line.clicked.connect(lambda: self.run_git_cmd("git --no-pager log --oneline -n 10"))
-        utils_grid.addWidget(btn_log_line, 0, 1)
-
-        btn_log_full = QPushButton("📖 Hist. Completo\n(git log)")
-        btn_log_full.clicked.connect(lambda: self.run_git_cmd("git --no-pager log -n 5"))
-        utils_grid.addWidget(btn_log_full, 0, 2)
-
-        btn_reflog = QPushButton("🔍 Hist. Reflog\n(git reflog)")
-        btn_reflog.clicked.connect(lambda: self.run_git_cmd("git --no-pager reflog -n 10"))
-        utils_grid.addWidget(btn_reflog, 1, 0)
-
         btn_branch = QPushButton("🌿 Listar Branches\n(git branch)")
         btn_branch.clicked.connect(lambda: self.run_git_cmd("git branch"))
-        utils_grid.addWidget(btn_branch, 1, 1)
+        utils_grid.addWidget(btn_branch, 0, 1)
 
         btn_remote = QPushButton("🌐 Repos Remotos\n(git remote -v)")
         btn_remote.clicked.connect(lambda: self.run_git_cmd("git remote -v"))
-        utils_grid.addWidget(btn_remote, 1, 2)
+        utils_grid.addWidget(btn_remote, 0, 2)
+
+        btn_log_line = QPushButton("📜 Hist. Resumido\n(git log --oneline)")
+        btn_log_line.clicked.connect(lambda: self.run_git_cmd("git --no-pager log --oneline -n 10"))
+        utils_grid.addWidget(btn_log_line, 1, 0)
+
+        btn_log_full = QPushButton("📖 Hist. Completo\n(git log)")
+        btn_log_full.clicked.connect(lambda: self.run_git_cmd("git --no-pager log -n 5"))
+        utils_grid.addWidget(btn_log_full, 1, 1)
+
+        btn_reflog = QPushButton("🔍 Hist. Reflog\n(git reflog)")
+        btn_reflog.clicked.connect(lambda: self.run_git_cmd("git --no-pager reflog -n 10"))
+        utils_grid.addWidget(btn_reflog, 1, 2)
+
+        btn_cached = QPushButton("🗑️ Remover Cache\n(git rm --cached)")
+        btn_cached.clicked.connect(self.action_remove_cached)
+        utils_grid.addWidget(btn_cached, 2, 0)
 
         btn_reset = QPushButton("⏪ Desfazer / Reset\n(git reset)")
         btn_reset.setObjectName("btn_danger")
         btn_reset.clicked.connect(self.action_reset_menu)
-        utils_grid.addWidget(btn_reset, 2, 0)
-
-        btn_cached = QPushButton("🗑️ Remover Cache\n(git rm --cached)")
-        btn_cached.clicked.connect(self.action_remove_cached)
-        utils_grid.addWidget(btn_cached, 2, 1)
+        utils_grid.addWidget(btn_reset, 2, 1)
 
         btn_clear_history = QPushButton("⚠️ Zerar Histórico\n(git checkout --orphan)")
         btn_clear_history.setObjectName("btn_danger")
