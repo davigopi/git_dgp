@@ -1,71 +1,153 @@
-TUTORIAL: GIT DGP - ASSISTENTE INTELIGENTE DE GIT & GITHUB (PYSIDE6)
+TUTORIAL: CRIAR E CENTRALIZAR A BIBLIOTECA E COMANDO CLI (git_dgp)
 ===============================================================================
-
 ## 📋 Sumário
-1. [ESTRUTURA DO PROJETO](#1-estrutura-do-projeto)
-2. [COMO GERAR O EXECUTÁVEL (.EXE) EM OUTRAS MÁQUINAS](#2-como-gerar-o-executável-exe-em-outras-máquinas)
-3. [COMO USAR A INTERFACE GRÁFICA E O GERENCIADOR DE .GITIGNORE](#3-como-usar-a-interface-gráfica-e-o-gerenciador-de-gitignore)
-4. [INSTALAÇÃO E ATUALIZAÇÃO VIA PIP](#4-instalação-e-atualização-via-pip)
-5. [GUIA PRÁTICO DE COMANDOS GIT](#5-guia-prático-de-comandos-git)
+1. [ESTRUTURA DA PASTA DO PROJETO LOCAL](#1-estrutura-da-pasta-do-projeto-local)
+2. [PUBLICAR NO GITHUB](#2-publicar-no-github)
+3. [INSTALAR E ATUALIZAÇÕES](#3-instalar-e-atualizações)
+4. [COMO USAR NOS SEUS PROJETOS](#4-como-usar-nos-seus-projetos)
+5. [EXEMPLOS DE CÓDIGO DE COMO UTILIZAR](#5-exemplos-de-código-de-como-utilizar)
 
 ---------------------------------------------------------
-## 1. ESTRUTURA DO PROJETO
+## 1. ESTRUTURA DA PASTA DO PROJETO LOCAL
 ---------------------------------------------------------
+Crie uma pasta com o nome git_dgp e coloque os arquivos dentro dela:
 ```
 git_dgp/
-    ├── gerar_exe.bat       # Script automático para gerar o executável (.exe)
-    ├── git_dgp.bat         # Atalho para rodar via Python
+    ├── git_dgp.py
+    ├── gerar_exe_py_dgp.bat
+    ├── git_dgp.spec
+    ├── git_dgp.ico
     ├── git_dgp/
     │   ├── __init__.py
     │   ├── __main__.py
-    │   └── gui.py          # Aplicação gráfica PySide6
-    ├── pyproject.toml      # Configuração do pacote Python
-    ├── requirements.txt    # Dependências do projeto
-    ├── .gitignore          # Arquivos ignorados pelo Git (inclui venv, build, dist, .exe)
-    └── README.md
+    │   └── gui.py
+    ├── pyproject.toml
+    ├── README.md
+    ├── LICENSE
+    ├── .gitignore
+    ├── .editorconfig
+    ├── requirements.txt
+    └── CHANGELOG.md
 ```
+---------------------------------------------------------
+## 2. PUBLICAR NO GITHUB
+---------------------------------------------------------
+Repositório público ou privado no GitHub com o nome git_dgp.
+
+URL do repositório: https://github.com/davigopi/git_dgp
 
 ---------------------------------------------------------
-## 2. COMO GERAR O EXECUTÁVEL (.EXE) EM OUTRAS MÁQUINAS
+## 3. INSTALAR E ATUALIZAÇÕES
 ---------------------------------------------------------
-Como o GitHub possui um limite rígido de **100 MB** por arquivo (e o `git_dgp.exe` possui cerca de 237 MB), o executável compilado **não** é versionado no repositório.
 
-Para gerar o `git_dgp.exe` na raiz do projeto em qualquer máquina nova:
-1. Clone o repositório ou baixe a pasta do projeto.
-2. Dê dois cliques no arquivo **`gerar_exe.bat`**.
-3. O script irá instalar automaticamente as dependências, compilar o executável via PyInstaller e colocá-lo na raiz como **`git_dgp.exe`**.
+Abra o terminal do seu computador, ative o ambiente virtual e, no diretório do repositório git_dgp, execute:
 
----------------------------------------------------------
-## 3. COMO USAR A INTERFACE GRÁFICA E O GERENCIADOR DE .GITIGNORE
----------------------------------------------------------
-Execute o programa (`git_dgp.exe` ou `python -m git_dgp`).
-
-A interface gráfica possui as seguintes abas:
-- **🚀 Operações Git:** Criar repositório no GitHub, clonar, envio seguro (`git add`, `git commit` com data/hora, `pull --rebase`, `push`), envio forçado (`--force`), atualização e novas branches.
-- **📊 Utilitários Git:** Status, logs resumidos/completos, reflog, branches, remotes, reset, limpeza de cache e histórico.
-- **⚙️ Configurações:** Configuração global do `user.name` e `user.email` do Git.
-- **📁 Arquivos & .gitignore:** **Novo recurso** para visualizar todos os arquivos e pastas da pasta atual com caixas de seleção, permitindo escolher o que será ignorado pelo Git e atualizar o arquivo `.gitignore` com um clique.
-
----------------------------------------------------------
-## 4. INSTALAÇÃO E ATUALIZAÇÃO VIA PIP
----------------------------------------------------------
-Para instalar a ferramenta globalmente via pip:
+### A) INSTALAR A FERRAMENTA NO COMPUTADOR
 ```bash
 pip install git+https://github.com/davigopi/git_dgp.git
 ```
 
-Para atualizar:
+### B) ATUALIZAR A FERRAMENTA NO FUTURO
+
+Alterado a versão em `pyproject.toml`:
+```bash
+pip install --upgrade git+https://github.com/davigopi/git_dgp.git
+```
+Força a atualização:
+```bash
+pip install --force-reinstall git+https://github.com/davigopi/git_dgp.git
+```
 ```bash
 pip install --upgrade --no-cache-dir git+https://github.com/davigopi/git_dgp.git
 ```
 
+### C) INSTALAR REQUIREMENTS
+```bash
+pip install -r venv\\Lib\\site-packages\\git_dgp\\requirements.txt
+```
+
+### D) GERAR EXECUTÁVEL (.EXE) AUTOMATICAMENTE
+Basta executar o script batch na raiz do projeto:
+```cmd
+gerar_exe_py_dgp.bat
+```
+O script irá verificar o Python, instalar dependências, compilar o executável com PyInstaller utilizando o `git_dgp.spec` e limpar os arquivos temporários, gerando o `git_dgp.exe` pronto na raiz.
+
 ---------------------------------------------------------
-## 5. GUIA PRÁTICO DE COMANDOS GIT
+## 4. COMO USAR NOS SEUS PROJETOS
 ---------------------------------------------------------
-- **Inicializar:** `git init`
-- **Adicionar:** `git add .`
-- **Commit:** `git commit -m "mensagem"`
-- **Enviar:** `git push -u origin main`
-- **Atualizar:** `git pull --rebase origin main`
-- **Status:** `git status`
-- **Logs:** `git log --oneline`
+- Via importação dentro de scripts Python:
+```python
+import git_dgp
+```
+- Via terminal (em qualquer pasta de projeto):
+  Basta abrir o terminal na pasta desejada e digitar:
+```bash
+python -m git_dgp
+```
+- Via Executável (`git_dgp.exe`):
+  Dê dois cliques no executável gerado por `gerar_exe_py_dgp.bat` para abrir a interface gráfica de gerenciamento Git.
+
+---------------------------------------------------------
+## CÓDIGO git_dgp
+---------------------------------------------------------
+Assistente inteligente e interface gráfica em PySide6 para automatizar operações Git, sincronização com o GitHub e gestão de arquivos ignorados (`.gitignore`).
+
+### Problema de Negócio
+A complexidade e a repetição de comandos manuais no terminal do Git (add, commit, pull --rebase, push, force-push, gestão de branches e `.gitignore`) em múltiplos projetos causam atrito e erros operacionais.
+
+### Tecnologias Utilizadas
+- **Linguagem:** Python 3.11+
+- **Frameworks/Libs:** PySide6 (Qt for Python), PyInstaller, Git / GitHub CLI
+- **Plataforma:** Windows / Cross-platform
+
+### Funcionalidades Principais
+- [x] Interface gráfica moderna e intuitiva para Git.
+- [x] Sincronização segura (Add + Commit com data/hora + Pull Rebase + Push).
+- [x] Gestão visual de arquivos e pastas para o `.gitignore`.
+- [x] Utilitários de histórico, status, logs, branches e reset.
+- [x] Gerador automático de executável (`gerar_exe_py_dgp.bat`).
+
+
+---------------------------------------------------------
+## 5. EXEMPLOS DE CÓDIGO DE COMO UTILIZAR
+---------------------------------------------------------
+
+### A) Exemplo Básico (Inicialização da Interface Gráfica via Python)
+```python
+import sys
+from PySide6.QtWidgets import QApplication
+from git_dgp.gui import GitDgpWindow
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    window = GitDgpWindow()
+    window.show()
+    sys.exit(app.exec())
+```
+
+### B) Exemplo Avançado (Execução de Comandos Git via Worker Thread)
+```python
+from PySide6.QtCore import QThread, Signal
+
+class CustomGitWorker(QThread):
+    output_signal = Signal(str, bool)
+
+    def __init__(self, command, cwd):
+        super().__init__()
+        self.command = command
+        self.cwd = cwd
+
+    def run(self):
+        # Execução segura em background de comandos git
+        pass
+```
+
+### C) Exemplo de Execução CLI / Teste Integrado
+```bash
+# Executar o módulo via Python
+python -m git_dgp
+
+# Gerar o executável automaticamente
+gerar_exe_py_dgp.bat
+```
