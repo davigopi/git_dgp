@@ -632,8 +632,7 @@ class GitDgpWindow(QMainWindow):
         ])
 
         if not cli_created:
-            init_cmds.append(f"git remote remove origin") # ignora erro se não existir
-            init_cmds.append(f"git remote add origin {repo_url}")
+            init_cmds.append(f"git remote remove origin 2>nul & git remote add origin {repo_url}")
         
         init_cmds.append("git push -u origin main")
 
