@@ -384,11 +384,16 @@ class GitDgpWindow(QMainWindow):
         btn_layout_files = QHBoxLayout()
         btn_refresh_files = QPushButton("🔄 Atualizar Lista")
         btn_refresh_files.clicked.connect(self.load_project_files)
+        
+        btn_prohibited = QPushButton("🚨 Arquivos Proibidos")
+        btn_prohibited.clicked.connect(self.toggle_prohibited_files)
+        
         btn_update_gitignore_sel = QPushButton("📄 Atualizar .gitignore com Marcados")
         btn_update_gitignore_sel.setObjectName("btn_primary")
         btn_update_gitignore_sel.clicked.connect(self.save_gitignore_from_selection)
         
         btn_layout_files.addWidget(btn_refresh_files)
+        btn_layout_files.addWidget(btn_prohibited)
         btn_layout_files.addWidget(btn_update_gitignore_sel)
         files_grid.addLayout(btn_layout_files)
 
@@ -820,7 +825,12 @@ Thumbs.db
             item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
             
             # Verificar se já está ignorado ou se é padrão (venv, node_modules, etc.)
-            should_ignore = name in ignored_patterns or f"{name}/" in ignored_patterns or name in ["venv", ".venv", "venv_linux", "env", "node_modules", "__pycache__", "dist", "build"]
+            prohibited_names = {
+                "config.json", "secrets.json", ".env", "senha.txt", 
+                ".wwebjs_auth", ".wwebjs_cache", "venv", ".venv", "venv_linux", 
+                "env", "node_modules", "__pycache__", "dist", "build"
+            }
+            should_ignore = name in ignored_patterns or f"{name}/" in ignored_patterns or name in prohibited_names or name.endswith(".exe")
             
             if should_ignore:
                 item.setCheckState(Qt.Checked)
@@ -853,6 +863,33 @@ Thumbs.db
                 self.load_project_files()
         except Exception as e:
             QMessageBox.critical(self, "Erro", f"Falha ao salvar .gitignore: {e}")
+
+    def toggle_prohibited_files(self):
+        prohibited_names = {
+            "config.json", "secrets.json", ".env", "senha.txt", 
+            ".wwebjs_auth", ".wwebjs_cache", "venv", ".venv", "venv_linux", 
+            "env", "node_modules", "__pycache__", "dist", "build"
+        }
+        
+        all_checked = True
+        for i in range(self.file_list_widget.count()):
+            item = self.file_list_widget.item(i)
+            name = item.data(Qt.UserRole)
+            if name in prohibited_names or name.endswith(".exe") or name.startswith(".wwebjs"):
+                if item.checkState() == Qt.Unchecked:
+                    all_checked = False
+                    break
+        
+        new_state = Qt.Unchecked if all_checked else Qt.Checked
+        
+        for i in range(self.file_list_widget.count()):
+            item = self.file_list_widget.item(i)
+            name = item.data(Qt.UserRole)
+            if name in prohibited_names or name.endswith(".exe") or name.startswith(".wwebjs"):
+                item.setCheckState(new_state)
+        
+        action_str = "desmarcados" if all_checked else "marcados"
+        self.log_output(f"🚨 Arquivos proibidos/sensíveis {action_str} na seleção do .gitignore.\n", False)
 
 
 def main():
