@@ -48,6 +48,15 @@ if sys.platform == "win32":
                         pass
 
 from PySide6.QtCore import Qt, QThread, Signal, Slot
+
+# Garantir GitHub CLI no PATH no Windows
+if sys.platform == "win32":
+    gh_cli_dir = Path(r"C:\Program Files\GitHub CLI")
+    if gh_cli_dir.exists():
+        gh_path_str = str(gh_cli_dir)
+        current_path = os.environ.get("PATH", "")
+        if gh_path_str not in current_path:
+            os.environ["PATH"] = gh_path_str + os.pathsep + current_path
 from PySide6.QtGui import QFont, QIcon, QTextCursor, QColor
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -297,6 +306,14 @@ class GitDgpWindow(QMainWindow):
         btn_new_branch.clicked.connect(self.action_new_branch)
         act_grid.addWidget(btn_new_branch, 1, 2)
 
+        btn_install_gh = QPushButton("🛠️ Instalar GitHub CLI\n(Automático / Admin)")
+        btn_install_gh.clicked.connect(self.auto_install_gh_cli)
+        act_grid.addWidget(btn_install_gh, 2, 0)
+
+        btn_gh_login = QPushButton("🔐 Login GitHub\n(gh auth login)")
+        btn_gh_login.clicked.connect(self.auto_gh_login)
+        act_grid.addWidget(btn_gh_login, 2, 1)
+
         ops_layout.addWidget(grp_actions)
 
         # Grupo 3: Ferramentas & Consultas Git
@@ -473,6 +490,46 @@ class GitDgpWindow(QMainWindow):
         gh_status = "✅ Disponível" if gh_installed else "⚠️ Não instalado/autenticado"
         status_msg = f"📂 Pasta: {self.current_dir} | Git User: {self.github_user or 'Não configurado'} | GitHub CLI (gh): {gh_status}"
         self.log_output(f"{status_msg}\n", False)
+
+    def auto_install_gh_cli(self):
+        self.log_output("🚀 Iniciando instalação automática do GitHub CLI via PowerShell (Admin)...\n", False)
+        script = (
+            "Start-Process powershell -Verb RunAs -ArgumentList "
+            "'-NoExit', '-Command', "
+            "\"Write-Host '=== Instalando GitHub CLI ==='; "
+            "winget install GitHub.cli --accept-source-agreements --accept-package-agreements; "
+            "$ghPath = 'C:\\Program Files\\GitHub CLI'; "
+            "if (Test-Path \"$ghPath\\gh.exe\") { "
+            "  Write-Host 'GitHub CLI encontrado!'; "
+            "  [Environment]::SetEnvironmentVariable('Path', $env:Path + \";$ghPath\", [EnvironmentVariableTarget]::Machine); "
+            "  $env:Path += \";$ghPath\"; "
+            "} else { "
+            "  Write-Host 'Verifique a instalação.'; "
+            "}; "
+            "Write-Host 'Execute agora: gh auth login'; "
+            "Read-Host 'Pressione Enter para fechar...'\""
+        )
+        try:
+            subprocess.run(script, shell=True)
+            self.log_output("✅ Instalação automática disparada.\n", False)
+        except Exception as e:
+            self.log_output(f"❌ Erro na instalação automática: {e}\n", True)
+
+    def auto_gh_login(self):
+        self.log_output("🔑 Abrindo autenticação do GitHub CLI...\n", False)
+        script = (
+            "Start-Process powershell -Verb RunAs -ArgumentList "
+            "'-NoExit', '-Command', "
+            "\"$ghPath = 'C:\\Program Files\\GitHub CLI'; "
+            "if (!(Test-Path \"$ghPath\\gh.exe\")) { $ghPath = 'C:\\Program Files (x86)\\GitHub CLI' }; "
+            "$env:Path += \";$ghPath\"; "
+            "gh auth login; "
+            "Read-Host 'Pressione Enter para fechar...'\""
+        )
+        try:
+            subprocess.run(script, shell=True)
+        except Exception as e:
+            self.log_output(f"❌ Erro ao abrir login: {e}\n", True)
 
     def change_directory(self):
         dir_path = QFileDialog.getExistingDirectory(self, "Selecionar Pasta de Trabalho", self.current_dir)
@@ -656,17 +713,22 @@ class GitDgpWindow(QMainWindow):
                 gh_ok = False
 
             if not gh_ok:
-                QMessageBox.warning(
-                    self,
-                    "GitHub CLI (gh) Necessário",
+                msg_box = QMessageBox(self)
+                msg_box.setIcon(QMessageBox.Icon.Warning)
+                msg_box.setWindowTitle("GitHub CLI (gh) Necessário")
+                msg_box.setText(
                     "O repositório não pôde ser criado no GitHub porque o GitHub CLI ('gh') não está instalado ou autenticado.\n\n"
-                    "Como instalar:\n"
-                    "1. Abra o PowerShell.\n"
-                    "2. Digite: winget install GitHub.cli\n"
-                    "3. Após instalar, execute: gh auth login\n\n"
-                    "Alternativa sem instalar:\n"
-                    "Crie o repositório manualmente em https://github.com/new e clique em 'Enviar Seguro'."
+                    "Deseja iniciar a instalação automática agora (via winget com privilégios de Administrador)?"
                 )
+                btn_install_auto = msg_box.addButton("Instalar Automaticamente", QMessageBox.ButtonRole.AcceptRole)
+                btn_login_auto = msg_box.addButton("Fazer Login (gh auth login)", QMessageBox.ButtonRole.ActionRole)
+                btn_cancel = msg_box.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole)
+                msg_box.exec()
+
+                if msg_box.clickedButton() == btn_install_auto:
+                    self.auto_install_gh_cli()
+                elif msg_box.clickedButton() == btn_login_auto:
+                    self.auto_gh_login()
             else:
                 QMessageBox.warning(
                     self,

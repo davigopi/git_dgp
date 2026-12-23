@@ -16,9 +16,10 @@ def main():
     current_dir = Path.cwd()
     prog_name = current_dir.name
 
-    # 2. Detectar script principal terminado em _dgp.py
+    # 2. Detectar script principal terminado em _dgp.py (excluindo a própria ferramenta)
     main_script = ""
-    dgp_files = list(current_dir.glob("*_dgp.py")) + list(current_dir.glob("**/*_dgp.py"))
+    all_dgp_files = list(current_dir.glob("*_dgp.py")) + list(current_dir.glob("**/*_dgp.py"))
+    dgp_files = [f for f in all_dgp_files if f.resolve() != Path(__file__).resolve()]
     if dgp_files:
         main_script = str(dgp_files[0].relative_to(current_dir))
     else:
