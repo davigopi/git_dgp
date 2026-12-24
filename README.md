@@ -60,7 +60,7 @@ python ..\gerar_exe_dgp\gerar_exe_dgp.py
 ```
 Ou com o caminho completo:
 ```bash
-python C:\...\script_automacao\gerar_exe_dgp\gerar_exe_dgp.py
+python C:\...\gerar_exe_dgp\gerar_exe_dgp.py
 ```
 O script irá verificar o Python, instalar dependências, compilar o executável com PyInstaller utilizando o `git_dgp.spec` e limpar os arquivos temporários, gerando o `git_dgp.exe` pronto na raiz.
 
