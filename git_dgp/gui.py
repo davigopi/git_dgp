@@ -294,7 +294,7 @@ class GitDgpWindow(QMainWindow):
         btn_force_push.clicked.connect(self.action_force_push)
         act_grid.addWidget(btn_force_push, 0, 2)
 
-        btn_update_git = QPushButton("⬇️ Atualizar do GitHub\n(git pull / stash)")
+        btn_update_git = QPushButton("⬇️ Receber do GitHub\n(git pull / stash)")
         btn_update_git.clicked.connect(self.action_update_github)
         act_grid.addWidget(btn_update_git, 1, 0)
 
@@ -313,6 +313,10 @@ class GitDgpWindow(QMainWindow):
         btn_gh_login = QPushButton("🔐 Login GitHub\n(gh auth login)")
         btn_gh_login.clicked.connect(self.auto_gh_login)
         act_grid.addWidget(btn_gh_login, 2, 1)
+
+        btn_rename_repo = QPushButton("✏️ Renomear Repositório\n(gh repo rename)")
+        btn_rename_repo.clicked.connect(self.action_rename_repo)
+        act_grid.addWidget(btn_rename_repo, 2, 2)
 
         ops_layout.addWidget(grp_actions)
 
@@ -645,8 +649,8 @@ class GitDgpWindow(QMainWindow):
         self.run_git_cmd(f'{cmd} && git remote add origin {url} && git push origin main --force')
 
     def action_update_github(self):
-        items = ["Atualizar preservando alterações (Stash)", "Fazer commit local antes de atualizar", "Substituir tudo pela versão do GitHub (Hard Reset)"]
-        item, ok = QInputDialog.getItem(self, "Atualizar do GitHub", "Escolha o modo de atualização:", items, 0, False)
+        items = ["Receber preservando alterações (Stash)", "Fazer commit local antes de receber", "Substituir tudo pela versão do GitHub (Hard Reset)"]
+        item, ok = QInputDialog.getItem(self, "Receber do GitHub", "Escolha o modo de recebimento:", items, 0, False)
         if not ok:
             return
 
@@ -669,6 +673,26 @@ class GitDgpWindow(QMainWindow):
             if ok_sub and text == "SUBSTITUIR":
                 cmd = f'git reset --hard origin/{branch} && git clean -fd'
                 self.run_git_cmd(cmd)
+
+    def action_rename_repo(self):
+        current_name = self.txt_repo_name.text().strip() or Path(self.current_dir).name
+        new_name, ok = QInputDialog.getText(
+            self,
+            "Renomear Repositório no GitHub",
+            "Digite o novo nome para o repositório no GitHub:",
+            QLineEdit.Normal,
+            current_name
+        )
+        if not ok or not new_name.strip():
+            return
+        
+        new_name = new_name.strip()
+        if new_name == current_name:
+            return
+
+        cmd = f'gh repo rename "{new_name}" --yes'
+        self.run_git_cmd(cmd)
+        self.txt_repo_name.setText(new_name)
 
     def action_create_new_repo(self):
         repo_name = self.txt_repo_name.text().strip() or Path(self.current_dir).name

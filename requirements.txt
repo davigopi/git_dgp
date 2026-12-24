@@ -1,2 +1,11 @@
-PySide6>=6.0.0
-pyinstaller>=6.0.0
+PySide6==6.12.1
+driver_dgp @ git+https://github.com/davigopi/driver_dgp.git@359bfe56bff2387f0defecd104ac3a1749e16b40
+gerar_exe_py_dgp @ git+https://github.com/davigopi/gerar_exe_dgp.git@8203267d17fc327be4754c7a0fe3165508cd63c4
+json_process_dgp @ git+https://github.com/davigopi/json_process_dgp.git@564e7dffba32e7c4d197cdf1061549fc72281bb2
+manip_desktop_dgp @ git+https://github.com/davigopi/manip_desktop_dgp.git@db368541d121c0e314a215d084879b51252f36ee
+pipreqs==0.6.0
+pyside6_addons==6.12.1
+pyside6_essentials==6.12.1
+pyside6_pdf==6.12.1.140
+pyside6_webengine==6.12.1.140
+read_write_dgp @ git+https://github.com/davigopi/read_write_dgp.git@2fa2f95b6f7255a9b1b7ccde07270ce57e6a473c
