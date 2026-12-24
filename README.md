@@ -54,9 +54,13 @@ git pull origin main
 ```
 
 ### C) GERAR EXECUTÁVEL (.EXE) AUTOMATICAMENTE
-Basta executar o script batch na raiz do projeto:
-```cmd
-gerar_exe_py_dgp.py
+Para gerar o executável, execute o script centralizado de geração:
+```bash
+python ..\gerar_exe_dgp\gerar_exe_dgp.py
+```
+Ou com o caminho completo:
+```bash
+python C:\administrador\script_automacao\gerar_exe_dgp\gerar_exe_dgp.py
 ```
 O script irá verificar o Python, instalar dependências, compilar o executável com PyInstaller utilizando o `git_dgp.spec` e limpar os arquivos temporários, gerando o `git_dgp.exe` pronto na raiz.
 
@@ -132,7 +136,7 @@ class CustomGitWorker(QThread):
 git clone https://github.com/davigopi/git_dgp.git .
 
 # Gerar o executável automaticamente
-gerar_exe_py_dgp.py
+python ..\gerar_exe_dgp\gerar_exe_dgp.py
 
 # Atualizar repositório existente
 git pull origin main
