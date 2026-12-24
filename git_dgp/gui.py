@@ -945,8 +945,9 @@ Thumbs.db
     def save_gitignore_from_selection(self):
         gitignore_path = Path(self.current_dir) / ".gitignore"
         
-        # Coletar itens marcados para ignorar
+        # Coletar itens marcados para ignorar e garantir remoção do cache git
         ignored_items = []
+        untracked_names = []
         for i in range(self.file_list_widget.count()):
             item = self.file_list_widget.item(i)
             if item.checkState() == Qt.Checked:
@@ -956,12 +957,21 @@ Thumbs.db
                     ignored_items.append(f"{name}/")
                 else:
                     ignored_items.append(name)
+                untracked_names.append(name)
 
         content = "# Gerenciado automaticamente pelo Git DGP\n" + "\n".join(ignored_items) + "\n"
         try:
             gitignore_path.write_text(content, encoding="utf-8")
-            QMessageBox.information(self, "Sucesso", "✅ Arquivo .gitignore atualizado com sucesso com os itens selecionados!")
-            self.log_output("📄 .gitignore atualizado via interface gráfica com base na seleção.\n", False)
+            
+            # Executar automaticamente git rm --cached para os itens marcados
+            for name in untracked_names:
+                try:
+                    subprocess.run(f'git rm -r --cached "{name}"', shell=True, cwd=self.current_dir, capture_output=True)
+                except Exception:
+                    pass
+
+            QMessageBox.information(self, "Sucesso", "✅ .gitignore atualizado e arquivos removidos do cache do Git com sucesso!")
+            self.log_output("📄 .gitignore atualizado e `git rm --cached` executado automaticamente para os itens marcados.\n", False)
             if hasattr(self, "file_list_widget"):
                 self.load_project_files()
         except Exception as e:
