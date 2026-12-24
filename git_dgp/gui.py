@@ -815,11 +815,12 @@ secrets.json
 *.key
 *.pem
 
-# WhatsApp Web Auth & Cache / Node
-node_modules/
-.expo/
-.wwebjs_auth/
-.wwebjs_cache/
+            # WhatsApp Web Auth & Cache / Node / Next.js
+            node_modules/
+            .next/
+            .expo/
+            .wwebjs_auth/
+            .wwebjs_cache/
 web-build/
 android/app/build/
 ios/Pods/
@@ -910,13 +911,29 @@ Thumbs.db
             item.setData(Qt.UserRole, name)
             item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
             
-            # Verificar se já está ignorado ou se é padrão (venv, node_modules, etc.)
+            # Verificar se já está ignorado ou se é padrão (venv, node_modules, .next, etc.)
             prohibited_names = {
                 "config.json", "secrets.json", ".env", "senha.txt", 
                 ".wwebjs_auth", ".wwebjs_cache", "venv", ".venv", "venv_linux", 
-                "env", "node_modules", "__pycache__", "dist", "build"
+                "env", "node_modules", "__pycache__", "dist", "build", ".next"
             }
-            should_ignore = name in ignored_patterns or f"{name}/" in ignored_patterns or name in prohibited_names or name.endswith(".exe")
+            
+            # Verificar se contém arquivos > 100MB
+            has_large = False
+            try:
+                if full_path.is_file():
+                    if full_path.stat().st_size > 100 * 1024 * 1024:
+                        has_large = True
+                elif full_path.is_dir() and name != ".git":
+                    for p in full_path.rglob("*"):
+                        if p.is_file():
+                            if p.stat().st_size > 100 * 1024 * 1024:
+                                has_large = True
+                                break
+            except Exception:
+                pass
+
+            should_ignore = name in ignored_patterns or f"{name}/" in ignored_patterns or name in prohibited_names or name.endswith(".exe") or has_large
             
             if should_ignore:
                 item.setCheckState(Qt.Checked)
@@ -954,14 +971,29 @@ Thumbs.db
         prohibited_names = {
             "config.json", "secrets.json", ".env", "senha.txt", 
             ".wwebjs_auth", ".wwebjs_cache", "venv", ".venv", "venv_linux", 
-            "env", "node_modules", "__pycache__", "dist", "build"
+            "env", "node_modules", "__pycache__", "dist", "build", ".next"
         }
         
         all_checked = True
         for i in range(self.file_list_widget.count()):
             item = self.file_list_widget.item(i)
             name = item.data(Qt.UserRole)
-            if name in prohibited_names or name.endswith(".exe") or name.startswith(".wwebjs"):
+            full_path = Path(self.current_dir) / name
+            has_large = False
+            try:
+                if full_path.is_file():
+                    if full_path.stat().st_size > 100 * 1024 * 1024:
+                        has_large = True
+                elif full_path.is_dir() and name != ".git":
+                    for p in full_path.rglob("*"):
+                        if p.is_file():
+                            if p.stat().st_size > 100 * 1024 * 1024:
+                                has_large = True
+                                break
+            except Exception:
+                pass
+
+            if name in prohibited_names or name.endswith(".exe") or name.startswith(".wwebjs") or has_large:
                 if item.checkState() == Qt.Unchecked:
                     all_checked = False
                     break
@@ -971,7 +1003,22 @@ Thumbs.db
         for i in range(self.file_list_widget.count()):
             item = self.file_list_widget.item(i)
             name = item.data(Qt.UserRole)
-            if name in prohibited_names or name.endswith(".exe") or name.startswith(".wwebjs"):
+            full_path = Path(self.current_dir) / name
+            has_large = False
+            try:
+                if full_path.is_file():
+                    if full_path.stat().st_size > 100 * 1024 * 1024:
+                        has_large = True
+                elif full_path.is_dir() and name != ".git":
+                    for p in full_path.rglob("*"):
+                        if p.is_file():
+                            if p.stat().st_size > 100 * 1024 * 1024:
+                                has_large = True
+                                break
+            except Exception:
+                pass
+
+            if name in prohibited_names or name.endswith(".exe") or name.startswith(".wwebjs") or has_large:
                 item.setCheckState(new_state)
         
         action_str = "desmarcados" if all_checked else "marcados"
