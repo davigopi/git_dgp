@@ -1,4 +1,12 @@
-# Gerenciado automaticamente pelo Git DGP
-__pycache__/
+# Gerenciado automaticamente pelo Git DGP (Anti-Arquivos Grandes)
+.next/
+.venv/
+.wwebjs_auth/
+.wwebjs_cache/
+__pycache__
+build/
+dist/
 git_dgp.exe
+node_modules/
 requirements-dev.txt
+venv/

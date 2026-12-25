@@ -413,8 +413,12 @@ class GitDgpWindow(QMainWindow):
         btn_update_gitignore_sel.setObjectName("btn_primary")
         btn_update_gitignore_sel.clicked.connect(self.save_gitignore_from_selection)
         
+        btn_clean_heavy = QPushButton("🧹 Limpar Cache / >100MB")
+        btn_clean_heavy.clicked.connect(self.action_clean_heavy_files)
+        
         btn_layout_files.addWidget(btn_refresh_files)
         btn_layout_files.addWidget(btn_prohibited)
+        btn_layout_files.addWidget(btn_clean_heavy)
         btn_layout_files.addWidget(btn_update_gitignore_sel)
         files_grid.addLayout(btn_layout_files)
 
@@ -588,6 +592,85 @@ class GitDgpWindow(QMainWindow):
             return
         self.run_git_cmd(f"git clone {url}")
 
+    def auto_protect_large_files(self):
+        """Varre o projeto automaticamente em busca de arquivos > 100MB ou pastas proibidas (.next, node_modules),
+        atualiza o .gitignore, remove do cache do git e limpa todos os commits locais não enviados (unpushed) que contenham .next."""
+        try:
+            gitignore_path = Path(self.current_dir) / ".gitignore"
+            existing_ignore = set()
+            if gitignore_path.exists():
+                for line in gitignore_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+                    l = line.strip()
+                    if l and not l.startswith("#"):
+                        existing_ignore.add(l.rstrip("/"))
+            
+            defaults = [".next", "node_modules", "dist", "build", ".venv", "venv", ".wwebjs_auth", ".wwebjs_cache"]
+            updated = False
+            for d in defaults:
+                if d not in existing_ignore and f"{d}/" not in existing_ignore:
+                    existing_ignore.add(f"{d}/")
+                    updated = True
+            
+            # Verificar arquivos soltos > 100MB
+            for p in Path(self.current_dir).rglob("*"):
+                if p.is_file() and ".git" not in p.parts:
+                    try:
+                        if p.stat().st_size > 100 * 1024 * 1024:
+                            rel = str(p.relative_to(self.current_dir)).replace("\\", "/")
+                            if rel not in existing_ignore:
+                                existing_ignore.add(rel)
+                                updated = True
+                    except Exception:
+                        pass
+            
+            if updated or not gitignore_path.exists():
+                content = "# Gerenciado automaticamente pelo Git DGP (Anti-Arquivos Grandes)\n" + "\n".join(sorted(existing_ignore)) + "\n"
+                gitignore_path.write_text(content, encoding="utf-8")
+                self.log_output("🛡️ Proteção automática: .gitignore atualizado para bloquear arquivos > 100MB e itens proibidos.\n", False)
+
+            heavy_targets = [".next", "node_modules", "dist", "build", ".venv", "venv", ".wwebjs_auth", ".wwebjs_cache"]
+
+            # 1. Remover do cache do git
+            for target in heavy_targets:
+                if (Path(self.current_dir) / target).exists():
+                    subprocess.run(f'git rm -r --cached "{target}"', shell=True, cwd=self.current_dir, capture_output=True)
+
+            # 2. Desfazer commits locais pendentes (unpushed) se continham .next ou arquivos pesados
+            try:
+                res = subprocess.run("git branch --show-current", shell=True, capture_output=True, text=True, cwd=self.current_dir)
+                branch = res.stdout.strip() or "main"
+                
+                remote_check = subprocess.run(f"git rev-parse --verify origin/{branch}", shell=True, capture_output=True, cwd=self.current_dir)
+                if remote_check.returncode == 0:
+                    diff_unpushed = subprocess.run(f"git diff --name-only origin/{branch}..HEAD", shell=True, capture_output=True, text=True, cwd=self.current_dir)
+                    if ".next" in diff_unpushed.stdout or any(t in diff_unpushed.stdout for t in heavy_targets):
+                        self.log_output("🔄 Removendo arquivos proibidos/pesados de todos os commits locais não enviados (soft reset)...\n", False)
+                        subprocess.run(f"git reset --soft origin/{branch}", shell=True, cwd=self.current_dir, capture_output=True)
+                else:
+                    head_files = subprocess.run("git ls-tree -r HEAD --name-only", shell=True, capture_output=True, text=True, cwd=self.current_dir)
+                    if head_files.returncode == 0 and (".next" in head_files.stdout or any(t in head_files.stdout for t in heavy_targets)):
+                        self.log_output("🔄 Removendo arquivos proibidos do commit local inicial...\n", False)
+                        subprocess.run("git reset --soft HEAD~1", shell=True, cwd=self.current_dir, capture_output=True)
+
+                for target in heavy_targets:
+                    subprocess.run(f'git rm -r --cached "{target}"', shell=True, cwd=self.current_dir, capture_output=True)
+            except Exception:
+                pass
+
+        except Exception as e:
+            pass
+
+    def action_clean_heavy_files(self):
+        reply = QMessageBox.question(
+            self, "Limpar Arquivos Pesados e Cache",
+            "Deseja escanear o projeto, atualizar o .gitignore, remover arquivos > 100MB / .next do cache do Git e limpar commits pendentes locais?",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes
+        )
+        if reply == QMessageBox.Yes:
+            self.auto_protect_large_files()
+            QMessageBox.information(self, "Sucesso", "✅ Limpeza de arquivos pesados e atualização do .gitignore concluídas com sucesso!")
+            self.load_project_files()
+
     def action_safe_push(self):
         user = self.github_user or self.get_git_config("user.name") or "User"
         default_msg = f"{user} - {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
@@ -605,6 +688,9 @@ class GitDgpWindow(QMainWindow):
             branch = res.stdout.strip() or "main"
         except:
             branch = "main"
+
+        # Proteção automática contra arquivos grandes e proibidos antes do add
+        self.auto_protect_large_files()
 
         # Adicionar arquivos e verificar se há mudanças para comitar
         subprocess.run("git add .", shell=True, cwd=self.current_dir)
@@ -764,6 +850,9 @@ class GitDgpWindow(QMainWindow):
 
         # Criar .gitignore automático se necessário
         self.create_gitignore()
+
+        # Proteção automática contra arquivos grandes e proibidos antes do add
+        self.auto_protect_large_files()
 
         repo_url = f"https://github.com/{self.github_user}/{repo_name}.git"
         
