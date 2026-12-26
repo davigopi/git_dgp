@@ -397,29 +397,46 @@ class GitDgpWindow(QMainWindow):
         grp_files = QGroupBox("📁 Seleção de Arquivos e Pastas para o .gitignore")
         files_grid = QVBoxLayout(grp_files)
 
+        self.lbl_gitignore_path = QLabel(f"📄 Caminho do .gitignore ativo: {Path(self.current_dir) / '.gitignore'}")
+        self.lbl_gitignore_path.setStyleSheet("font-weight: bold; color: #89b4fa;")
+        files_grid.addWidget(self.lbl_gitignore_path)
+
         files_grid.addWidget(QLabel("Marque os arquivos/pastas que **NÃO** serão enviados ao Git (adicionar ao .gitignore):"))
 
         self.file_list_widget = QListWidget()
         files_grid.addWidget(self.file_list_widget)
 
-        btn_layout_files = QHBoxLayout()
+        btn_layout_files = QGridLayout()
+        
         btn_refresh_files = QPushButton("🔄 Atualizar Lista")
+        btn_refresh_files.setObjectName("btn_primary")
         btn_refresh_files.clicked.connect(self.load_project_files)
         
         btn_prohibited = QPushButton("🚨 Arquivos Proibidos")
+        btn_prohibited.setObjectName("btn_primary")
         btn_prohibited.clicked.connect(self.toggle_prohibited_files)
         
+        btn_clean_heavy = QPushButton("🧹 Limpar Cache / >100MB")
+        btn_clean_heavy.setObjectName("btn_primary")
+        btn_clean_heavy.clicked.connect(self.action_clean_heavy_files)
+        
+        btn_verify_heavy = QPushButton("🔍 Verificar Pronto para Envio")
+        btn_verify_heavy.setObjectName("btn_primary")
+        btn_verify_heavy.clicked.connect(self.action_verify_large_files)
+
         btn_update_gitignore_sel = QPushButton("📄 Atualizar .gitignore com Marcados")
         btn_update_gitignore_sel.setObjectName("btn_primary")
         btn_update_gitignore_sel.clicked.connect(self.save_gitignore_from_selection)
         
-        btn_clean_heavy = QPushButton("🧹 Limpar Cache / >100MB")
-        btn_clean_heavy.clicked.connect(self.action_clean_heavy_files)
+        # 1ª linha
+        btn_layout_files.addWidget(btn_refresh_files, 0, 0)
+        btn_layout_files.addWidget(btn_prohibited, 0, 1)
+        btn_layout_files.addWidget(btn_clean_heavy, 0, 2)
         
-        btn_layout_files.addWidget(btn_refresh_files)
-        btn_layout_files.addWidget(btn_prohibited)
-        btn_layout_files.addWidget(btn_clean_heavy)
-        btn_layout_files.addWidget(btn_update_gitignore_sel)
+        # 2ª linha
+        btn_layout_files.addWidget(btn_verify_heavy, 1, 0)
+        btn_layout_files.addWidget(btn_update_gitignore_sel, 1, 1)
+        
         files_grid.addLayout(btn_layout_files)
 
         files_layout.addWidget(grp_files)
@@ -593,9 +610,10 @@ class GitDgpWindow(QMainWindow):
         self.run_git_cmd(f"git clone {url}")
 
     def auto_protect_large_files(self):
-        """Varre o projeto automaticamente em busca de arquivos > 100MB ou pastas proibidas (.next, node_modules),
+        """Varre o projeto automaticamente antes de add/push em busca de arquivos > 100MB ou pastas proibidas (.next, node_modules),
         atualiza o .gitignore, remove do cache do git e limpa todos os commits locais não enviados (unpushed) que contenham .next."""
         try:
+            self.log_output(f"🛡️ [Proteção Automática] Analisando diretório: {self.current_dir}\n", False)
             gitignore_path = Path(self.current_dir) / ".gitignore"
             existing_ignore = set()
             if gitignore_path.exists():
@@ -642,34 +660,164 @@ class GitDgpWindow(QMainWindow):
                 
                 remote_check = subprocess.run(f"git rev-parse --verify origin/{branch}", shell=True, capture_output=True, cwd=self.current_dir)
                 if remote_check.returncode == 0:
-                    diff_unpushed = subprocess.run(f"git diff --name-only origin/{branch}..HEAD", shell=True, capture_output=True, text=True, cwd=self.current_dir)
-                    if ".next" in diff_unpushed.stdout or any(t in diff_unpushed.stdout for t in heavy_targets):
+                    log_unpushed = subprocess.run(f"git log origin/{branch}..HEAD --name-only --format=", shell=True, capture_output=True, text=True, cwd=self.current_dir)
+                    unpushed_files = log_unpushed.stdout if log_unpushed.returncode == 0 else ""
+                    if any(t in unpushed_files for t in heavy_targets) or any(line.strip().startswith(".next") for line in unpushed_files.splitlines()):
                         self.log_output("🔄 Removendo arquivos proibidos/pesados de todos os commits locais não enviados (soft reset)...\n", False)
-                        subprocess.run(f"git reset --soft origin/{branch}", shell=True, cwd=self.current_dir, capture_output=True)
+                        res_reset = subprocess.run(f"git reset --soft origin/{branch}", shell=True, capture_output=True, text=True, cwd=self.current_dir)
+                        if res_reset.returncode != 0:
+                            self.log_output(f"❌ Falha no git reset: {res_reset.stderr}\n", True)
                 else:
                     head_files = subprocess.run("git ls-tree -r HEAD --name-only", shell=True, capture_output=True, text=True, cwd=self.current_dir)
-                    if head_files.returncode == 0 and (".next" in head_files.stdout or any(t in head_files.stdout for t in heavy_targets)):
+                    if head_files.returncode == 0 and (any(t in head_files.stdout for t in heavy_targets) or any(line.strip().startswith(".next") for line in head_files.stdout.splitlines())):
                         self.log_output("🔄 Removendo arquivos proibidos do commit local inicial...\n", False)
-                        subprocess.run("git reset --soft HEAD~1", shell=True, cwd=self.current_dir, capture_output=True)
+                        res_reset = subprocess.run("git reset --soft HEAD~1", shell=True, capture_output=True, text=True, cwd=self.current_dir)
+                        if res_reset.returncode != 0:
+                            self.log_output(f"❌ Falha no git reset HEAD~1: {res_reset.stderr}\n", True)
 
                 for target in heavy_targets:
-                    subprocess.run(f'git rm -r --cached "{target}"', shell=True, cwd=self.current_dir, capture_output=True)
-            except Exception:
-                pass
+                    res_rm = subprocess.run(f'git rm -r --cached "{target}"', shell=True, capture_output=True, text=True, cwd=self.current_dir)
+                    if res_rm.returncode == 0:
+                        self.log_output(f"✅ Removido do cache: {target}\n", False)
+            except Exception as e:
+                self.log_output(f"❌ Exceção na proteção automática: {str(e)}\n", True)
+
+        except Exception as e:
+            self.log_output(f"❌ Exceção geral na proteção automática: {str(e)}\n", True)
 
         except Exception as e:
             pass
 
     def action_clean_heavy_files(self):
+        project_path = Path(self.current_dir)
         reply = QMessageBox.question(
             self, "Limpar Arquivos Pesados e Cache",
-            "Deseja escanear o projeto, atualizar o .gitignore, remover arquivos > 100MB / .next do cache do Git e limpar commits pendentes locais?",
+            f"Deseja escanear o projeto, atualizar o .gitignore, remover arquivos > 100MB / .next do cache do Git e limpar commits pendentes?\n\n📂 Pasta alvo: {project_path}",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes
         )
         if reply == QMessageBox.Yes:
             self.auto_protect_large_files()
-            QMessageBox.information(self, "Sucesso", "✅ Limpeza de arquivos pesados e atualização do .gitignore concluídas com sucesso!")
+            QMessageBox.information(self, "Sucesso", f"✅ Limpeza de arquivos pesados concluída na pasta:\n{project_path}")
             self.load_project_files()
+
+    def action_verify_large_files(self):
+        project_path = Path(self.current_dir)
+        report = []
+        report.append(f"📁 Diretório analisado: {project_path}\n")
+        
+        has_errors = False
+
+        # 1. Verificar se é repositório Git
+        git_dir = project_path / ".git"
+        if not git_dir.exists():
+            report.append("❌ ERRO: O diretório não é um repositório Git (.git não encontrado).")
+            report.append("   (Dica: Use 'Criar no GitHub' para inicializar e publicar o projeto).\n")
+            has_errors = True
+        else:
+            report.append("✅ Repositório Git inicializado.")
+
+        # 2. Verificar Remote (GitHub)
+        remote_url = ""
+        try:
+            res = subprocess.run("git remote -v", shell=True, capture_output=True, text=True, cwd=self.current_dir)
+            if res.returncode == 0 and res.stdout.strip():
+                remote_url = res.stdout.strip()
+                report.append(f"✅ Repositório Remoto configurado:\n{remote_url}")
+            else:
+                report.append("⚠️ AVISO: Nenhum repositório remoto (origin) configurado.")
+                report.append("   (Dica: O projeto ainda não está ligado ao GitHub).\n")
+                has_errors = True
+        except Exception:
+            report.append("⚠️ Não foi possível verificar o remote do Git.")
+
+        # 3. Verificar Branch Atual
+        branch = "main"
+        try:
+            res = subprocess.run("git branch --show-current", shell=True, capture_output=True, text=True, cwd=self.current_dir)
+            branch = res.stdout.strip() or "main"
+            report.append(f"🌿 Branch atual: {branch}")
+        except Exception:
+            pass
+
+        # 4. Verificar arquivos pesados (> 100MB) ou proibidos rastreados OU em commits não enviados
+        tracked_heavy = []
+        try:
+            res = subprocess.run("git ls-files", shell=True, capture_output=True, text=True, cwd=self.current_dir)
+            if res.returncode == 0:
+                for line in res.stdout.splitlines():
+                    file_path = project_path / line.strip()
+                    if ".next" in line or line.startswith("node_modules/"):
+                        tracked_heavy.append(f"  - {line} (Pasta proibida rastreada!)")
+                    elif file_path.exists():
+                        try:
+                            if file_path.stat().st_size > 100 * 1024 * 1024:
+                                tracked_heavy.append(f"  - {line} (>100MB & Rastreado pelo Git!)")
+                        except:
+                            pass
+
+            check_remote = subprocess.run(f"git rev-parse --verify origin/{branch}", shell=True, capture_output=True, cwd=self.current_dir)
+            if check_remote.returncode == 0:
+                log_unpushed = subprocess.run(f"git log origin/{branch}..HEAD --name-only --format=", shell=True, capture_output=True, text=True, cwd=self.current_dir)
+                if log_unpushed.returncode == 0:
+                    for line in log_unpushed.stdout.splitlines():
+                        line = line.strip()
+                        if line and (".next" in line or line.startswith("node_modules/")):
+                            item_str = f"  - {line} (Em commit não enviado!)"
+                            if item_str not in tracked_heavy:
+                                tracked_heavy.append(item_str)
+        except Exception:
+            pass
+        except Exception:
+            pass
+
+        if tracked_heavy:
+            report.append("\n❌ BLOQUEIO NO GITHUB: Os seguintes arquivos pesados/proibidos estão SENDO RASTREADOS:")
+            report.extend(tracked_heavy)
+            report.append("   ➡️ O GitHub rejeita envios com arquivos > 100MB ou pastas como .next e node_modules.")
+            report.append("   (Dica: Clique no botão '🧹 Limpar Cache / >100MB' para removê-los do rastreamento).\n")
+            has_errors = True
+        else:
+            report.append("✅ Nenhum arquivo proibido ou > 100MB está sendo rastreado pelo Git.")
+
+        # 5. Verificar Status / Alterações não commitadas
+        try:
+            status_res = subprocess.run("git status --porcelain", shell=True, capture_output=True, text=True, cwd=self.current_dir)
+            if status_res.returncode == 0 and status_res.stdout.strip():
+                uncommitted_count = len(status_res.stdout.splitlines())
+                report.append(f"⚠️ Existem {uncommitted_count} alteração(ões) não commitadas no working tree.")
+                report.append("   (Dica: Clique em 'Enviar Seguro' para comitar e enviar automaticamente).")
+            else:
+                report.append("✅ Working tree limpo (sem alterações pendentes de commit).")
+        except Exception:
+            pass
+
+        # 6. Verificar commits não enviados (Unpushed commits)
+        try:
+            check_remote = subprocess.run(f"git rev-parse --verify origin/{branch}", shell=True, capture_output=True, cwd=self.current_dir)
+            if check_remote.returncode == 0:
+                unpushed = subprocess.run(f"git log origin/{branch}..HEAD --oneline", shell=True, capture_output=True, text=True, cwd=self.current_dir)
+                if unpushed.returncode == 0 and unpushed.stdout.strip():
+                    count_unpushed = len(unpushed.stdout.splitlines())
+                    report.append(f"📤 Existem {count_unpushed} commit(s) local(is) aguardando 'git push'.")
+                else:
+                    report.append("✅ O repositório local está sincronizado com o GitHub (sem commits pendentes para push).")
+            else:
+                report.append("ℹ️ A branch remota ainda não existe (será criada no primeiro push).")
+        except Exception:
+            pass
+
+        if not has_errors and not tracked_heavy:
+            report.append("\n🎉 TUDO CERTO PARA ENVIAR! O projeto está pronto para ser enviado ao GitHub com 'Enviar Seguro'.")
+        else:
+            report.append("\n⚠️ ATENÇÃO: Resolva os itens acima para conseguir enviar com sucesso ao GitHub.")
+
+        msg_box = QMessageBox(self)
+        msg_box.setWindowTitle("Diagnóstico de Envio para o GitHub")
+        msg_box.setText("\n".join(report))
+        msg_box.setIcon(QMessageBox.Icon.Information if not has_errors and not tracked_heavy else QMessageBox.Icon.Warning)
+        msg_box.exec()
+        
+        self.log_output("\n".join(report) + "\n\n", has_errors)
 
     def action_safe_push(self):
         user = self.github_user or self.get_git_config("user.name") or "User"
@@ -969,6 +1117,9 @@ Thumbs.db
             self.run_git_cmd(cmd)
 
     def load_project_files(self):
+        if hasattr(self, "lbl_gitignore_path"):
+            self.lbl_gitignore_path.setText(f"📄 Caminho do .gitignore ativo: {Path(self.current_dir) / '.gitignore'}")
+
         self.file_list_widget.clear()
         if not os.path.exists(self.current_dir):
             return

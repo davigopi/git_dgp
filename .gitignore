@@ -9,4 +9,4 @@ dist/
 git_dgp.exe
 node_modules/
 requirements-dev.txt
-venv/
+venv
